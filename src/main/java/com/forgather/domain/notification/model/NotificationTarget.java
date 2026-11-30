@@ -35,4 +35,11 @@ public record NotificationTarget(
     public static NotificationTarget space(String spaceCode) {
         return new NotificationTarget(NotificationTargetType.SPACE, spaceCode);
     }
+
+    public static NotificationTarget notice(Long noticeId) {
+        if (noticeId == null) {
+            throw new BaseNullPointerException("공지 id는 null일 수 없습니다.");
+        }
+        return new NotificationTarget(NotificationTargetType.NOTICE, String.valueOf(noticeId));
+    }
 }

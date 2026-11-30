@@ -27,6 +27,28 @@ class NotificationTargetTest {
         );
     }
 
+    @DisplayName("공지 id로 공지 대상을 만들고 키는 id 문자열이다")
+    @Test
+    void createNoticeTarget() {
+        // when
+        NotificationTarget target = NotificationTarget.notice(7L);
+
+        // then
+        assertAll(
+            () -> assertThat(target.type()).isEqualTo(NotificationTargetType.NOTICE),
+            () -> assertThat(target.key()).isEqualTo("7")
+        );
+    }
+
+    @DisplayName("공지 id가 null이면 공지 대상을 만들 수 없다")
+    @Test
+    void throwExceptionWhenNoticeIdIsNull() {
+        // when & then
+        assertThatThrownBy(() -> NotificationTarget.notice(null))
+            .isInstanceOf(BaseNullPointerException.class)
+            .hasMessageContaining("공지 id는 null일 수 없습니다.");
+    }
+
     @DisplayName("대상 종류가 null이면 예외를 던진다")
     @Test
     void throwExceptionWhenTypeIsNull() {

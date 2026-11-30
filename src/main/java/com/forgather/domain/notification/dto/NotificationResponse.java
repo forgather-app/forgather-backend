@@ -17,7 +17,8 @@ public record NotificationResponse(
     @Schema(description = "알림 ID", example = "1")
     Long id,
 
-    @Schema(description = "알림 종류. 클라이언트는 이 값으로 아이콘 등 표시 방식을 고른다")
+    @Schema(description = "알림 종류. GUEST_BOOK_CARD_WRITTEN: 방명록 작성, NOTICE_PUBLISHED: 공지 등록. "
+        + "값이 추가될 수 있으므로 모르는 값은 제목·본문만 표시한다")
     NotificationType type,
 
     @Schema(description = "알림 제목. 생성 시점에 렌더링해 저장한 문자열이며 최대 100자", example = "레오님이 방명록을 남겼어요")
@@ -27,13 +28,13 @@ public record NotificationResponse(
     String body,
 
     @Schema(
-        description = "알림을 눌렀을 때 이동할 대상의 종류. SPACE: 스페이스. 이동할 대상이 없으면 null",
+        description = "알림을 눌렀을 때 이동할 대상의 종류. SPACE: 스페이스, NOTICE: 공지. 이동할 대상이 없으면 null",
         example = "SPACE",
         nullable = true)
     NotificationTargetType targetType,
 
     @Schema(
-        description = "이동할 대상의 키. targetType이 SPACE이면 스페이스 코드. 이동할 대상이 없으면 null",
+        description = "이동할 대상의 키. targetType이 SPACE이면 스페이스 코드, NOTICE이면 공지 id. 이동할 대상이 없으면 null",
         example = "1234567890",
         nullable = true)
     String targetKey,

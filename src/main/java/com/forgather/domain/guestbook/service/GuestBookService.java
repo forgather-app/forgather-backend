@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ import com.forgather.domain.guestbook.model.GuestBookCardPhotos;
 import com.forgather.domain.guestbook.repository.GuestBookCardPhotoRepository;
 import com.forgather.domain.guestbook.repository.GuestBookCardRepository;
 import com.forgather.domain.host.model.Host;
+import com.forgather.domain.notification.event.NotificationRequestedEvent;
 import com.forgather.domain.space.model.Space;
 import com.forgather.domain.space.repository.SpaceHostRepository;
 import com.forgather.domain.space.repository.SpaceRepository;
@@ -49,6 +51,7 @@ public class GuestBookService {
     private final GuestBookCardRepository guestBookCardRepository;
     private final GuestBookCardPhotoRepository guestBookCardPhotoRepository;
     private final ContentsStorage contentsStorage;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public WriteGuestBookCardResponse writeCard(String spaceCode, WriteGuestBookCardRequest request) {
@@ -59,7 +62,18 @@ public class GuestBookService {
         GuestBookCardPhotos guestBookCardPhotos = getGuestBookCardPhotos(spaceCode, request, guestBookCard);
         guestBookCardPhotoRepository.saveAll(guestBookCardPhotos.getAll());
 
+        requestCardWrittenNotification(space, guestBookCard);
         return new WriteGuestBookCardResponse(guestBookCard, guestBookCardPhotos.getAll());
+    }
+
+    /**
+     * 스페이스 호스트에게 알림을 요청한다. 알림은 작성 트랜잭션이 커밋된 뒤 별도 트랜잭션에서 만들어지므로,
+     * 알림 생성이 실패해도 작성은 성공한다. 호스트가 탈퇴해 없으면 요청하지 않는다.
+     */
+    private void requestCardWrittenNotification(Space space, GuestBookCard guestBookCard) {
+        spaceHostRepository.findBySpaceAndDeletedAtIsNullWithHost(space)
+            .ifPresent(spaceHost -> eventPublisher.publishEvent(new NotificationRequestedEvent(
+                GuestBookCardWrittenNotification.of(spaceHost.getHost(), space, guestBookCard))));
     }
 
     private GuestBookCardPhotos getGuestBookCardPhotos(

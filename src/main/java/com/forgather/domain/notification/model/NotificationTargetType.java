@@ -6,5 +6,6 @@ package com.forgather.domain.notification.model;
  */
 public enum NotificationTargetType {
     SPACE,
+    NOTICE,
     ;
 }
