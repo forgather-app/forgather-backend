@@ -35,6 +35,8 @@ import lombok.RequiredArgsConstructor;
  * 단건 알림 생성은 모두 {@link com.forgather.domain.notification.event.NotificationRequestedEvent}를 발행해 리스너를 거친다.
  * 스케줄러도 같다. 트랜잭션 밖에서 발행하면 fallbackExecution으로 즉시 처리되고, 이벤트마다 새 트랜잭션이 열리며
  * 중복 키 충돌은 건너뛴다. 직접 호출은 리스너와 테스트만 한다.
+ * 수신자를 조회해야 알 수 있으면(방명록 작성) 기능 트랜잭션 안에서 조회하지 않는다. 그 조회의 실패가 기능을 롤백시키기 때문이다.
+ * 기능 도메인이 자기 이벤트를 발행하고, 기능 도메인의 커밋 후 리스너가 수신자를 조회한 뒤 같은 이벤트를 발행한다.
  * 호스트의 알림 설정은 푸시 수신 여부만 뜻하므로 알림 생성 단계에서는 확인하지 않는다. 알림함 알림은 항상 만든다.
  * 호스트 전원 대상의 대량 생성(공지 fan-out)은 이 메서드 대신
  * {@link com.forgather.domain.notification.event.NotificationBroadcastRequestedEvent}를 발행하고,

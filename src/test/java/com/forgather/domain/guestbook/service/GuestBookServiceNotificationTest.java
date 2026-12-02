@@ -167,6 +167,25 @@ class GuestBookServiceNotificationTest extends TestOnContainer {
     }
 
     /**
+     * 호스트 조회는 스페이스당 호스트 1명을 전제한 단건 조회라, 호스트가 2명이면 조회가 예외를 던진다.
+     * 조회가 작성 트랜잭션 안에 있으면 작성이 롤백된다. 커밋 뒤 리스너에서 조회하므로 작성은 성공해야 한다.
+     */
+    @DisplayName("알림을 위한 호스트 조회가 실패해도 방명록 작성은 성공한다")
+    @Test
+    void keepWritingWhenHostLookupFails() {
+        // given
+        Host secondHost = hostRepository.save(HostFixture.createHost());
+        spaceHostRepository.save(new SpaceHost(space, secondHost));
+
+        // when & then
+        assertThatCode(() -> writeCard(space, MESSAGE)).doesNotThrowAnyException();
+        assertAll(
+            () -> assertThat(count("guest_book_card")).isEqualTo(1),
+            () -> assertThat(count("notification")).isZero()
+        );
+    }
+
+    /**
      * 템플릿 시드는 cleanup.sql이 복구하지 않으므로, 바꾼 템플릿은 finally에서 되돌린다.
      */
     @DisplayName("알림 생성에 실패해도 방명록 작성은 성공한다")
