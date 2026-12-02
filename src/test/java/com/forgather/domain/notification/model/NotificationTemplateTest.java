@@ -45,6 +45,19 @@ class NotificationTemplateTest {
             assertThat(template.getDescription()).isEqualTo("운영자가 공지를 등록했을 때 보내는 알림");
         }
 
+        @DisplayName("템플릿을 삭제하면 삭제 시각이 기록된다")
+        @Test
+        void deleteTemplate() {
+            // given
+            NotificationTemplate template = createNoticePublished();
+
+            // when
+            template.delete();
+
+            // then
+            assertThat(template.getDeletedAt()).isNotNull();
+        }
+
         @DisplayName("설명이 null이면 템플릿을 만들 수 없다")
         @Test
         void rejectNullDescription() {

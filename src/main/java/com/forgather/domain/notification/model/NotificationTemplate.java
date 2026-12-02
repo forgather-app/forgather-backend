@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 
-import com.forgather.domain.model.BaseTimeEntity;
+import com.forgather.domain.model.SoftDeleteEntity;
 import com.forgather.global.exception.BaseException;
 import com.forgather.global.exception.BaseNullPointerException;
 
@@ -31,7 +31,6 @@ import lombok.NoArgsConstructor;
  * 템플릿은 {변수} 자리표시자를 쓰고, 변수 이름은 종류가 선언한 것만 허용한다.
  * <p>
  * 템플릿 값은 서버 구성이므로 검증 실패는 서버 오류로 분류한다.
- * 삭제 경로가 없어 soft delete하지 않는다. 어드민 수정(상태 변경 메서드와 저장 시 검증)은 후속 이슈에서 추가한다.
  */
 @Getter
 @Entity
@@ -40,7 +39,7 @@ import lombok.NoArgsConstructor;
     uniqueConstraints = @UniqueConstraint(name = NotificationTemplate.UK_TYPE, columnNames = "type")
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class NotificationTemplate extends BaseTimeEntity {
+public class NotificationTemplate extends SoftDeleteEntity {
 
     /**
      * type UNIQUE 제약 이름 (V47).

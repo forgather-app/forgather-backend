@@ -54,7 +54,7 @@ class NotificationRendererTest extends TestOnContainer {
     void everyTypeHasTemplate() {
         // when & then
         assertThat(Arrays.stream(NotificationType.values()))
-            .allSatisfy(type -> assertThat(notificationTemplateRepository.findByType(type))
+            .allSatisfy(type -> assertThat(notificationTemplateRepository.findByTypeAndDeletedAtIsNull(type))
                 .as("notification_template 시드가 없는 종류: %s", type)
                 .isPresent());
     }
@@ -111,6 +111,21 @@ class NotificationRendererTest extends TestOnContainer {
 
         // then
         assertThat(content.title()).isEqualTo("새 방명록: 레오");
+    }
+
+    @DisplayName("종류의 템플릿이 soft delete되어 있으면 서버 오류로 분류한 예외를 던진다")
+    @Test
+    void throwExceptionWhenTemplateIsSoftDeleted() {
+        // given
+        jdbcTemplate.update("UPDATE notification_template SET deleted_at = NOW() WHERE type = ?",
+            NotificationType.NOTICE_PUBLISHED.name());
+
+        // when & then
+        assertThatThrownBy(() -> notificationRenderer.render(
+            NotificationType.NOTICE_PUBLISHED, Map.of("noticeTitle", "공지")))
+            .isInstanceOfSatisfying(BaseException.class, exception ->
+                assertThat(exception.getStatusCode()).isEqualTo(500))
+            .hasMessageContaining("알림 템플릿이 없습니다.");
     }
 
     @DisplayName("종류의 템플릿 행이 없으면 서버 오류로 분류한 예외를 던진다")
