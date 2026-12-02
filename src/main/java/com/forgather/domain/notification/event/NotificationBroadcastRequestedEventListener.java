@@ -1,5 +1,7 @@
 package com.forgather.domain.notification.event;
 
+import java.util.concurrent.TimeUnit;
+
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -41,14 +43,33 @@ public class NotificationBroadcastRequestedEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handle(NotificationBroadcastRequestedEvent event) {
         NotificationBroadcastCommand command = event.command();
+        long startedAt = System.nanoTime();
         try {
             Integer created = transactionTemplate.execute(
                 status -> notificationService.createForAllActiveHosts(command));
-            log.info("호스트 전원 알림을 생성했습니다. type: {}, dedupeKeyPrefix: {}, created: {}",
-                command.type(), command.dedupeKeyPrefix(), created);
+            logCreated(command, created, elapsedMillis(startedAt));
         } catch (RuntimeException e) {
-            log.error("호스트 전원 알림 생성에 실패했습니다. 기능 트랜잭션은 커밋된 상태입니다. type: {}, dedupeKeyPrefix: {}",
-                command.type(), command.dedupeKeyPrefix(), e);
+            log.error("호스트 전원 알림 생성에 실패했습니다. 기능 트랜잭션은 커밋된 상태입니다. "
+                    + "type: {}, target: {}, dedupeKeyPrefix: {}, elapsedMs: {}",
+                command.type(), command.target(), command.dedupeKeyPrefix(), elapsedMillis(startedAt), e);
         }
+    }
+
+    /**
+     * 한 건도 만들지 못한 실행은 정상 완료와 구분되도록 WARN으로 남긴다.
+     * 이미 만든 알림을 다시 요청했거나 활성 호스트가 없을 때만 0건이 된다.
+     */
+    private void logCreated(NotificationBroadcastCommand command, Integer created, long elapsedMs) {
+        if (created == null || created == 0) {
+            log.warn("호스트 전원 알림이 한 건도 생성되지 않았습니다. type: {}, target: {}, dedupeKeyPrefix: {}, elapsedMs: {}",
+                command.type(), command.target(), command.dedupeKeyPrefix(), elapsedMs);
+            return;
+        }
+        log.info("호스트 전원 알림을 생성했습니다. type: {}, target: {}, dedupeKeyPrefix: {}, created: {}, elapsedMs: {}",
+            command.type(), command.target(), command.dedupeKeyPrefix(), created, elapsedMs);
+    }
+
+    private long elapsedMillis(long startedAt) {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
     }
 }
