@@ -36,7 +36,7 @@ class GuestBookCardWrittenNotificationTest {
         assertAll(
             () -> assertThat(command.recipient()).isSameAs(host),
             () -> assertThat(command.type()).isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN),
-            () -> assertThat(command.target()).isEqualTo(NotificationTarget.space("spacecode1")),
+            () -> assertThat(command.target()).isEqualTo(NotificationTarget.guestBook("spacecode1")),
             () -> assertThat(command.dedupeKey()).isNull(),
             () -> assertThat(command.variables().keySet())
                 .isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN.variables()),

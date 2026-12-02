@@ -14,15 +14,15 @@ import com.forgather.global.exception.BaseNullPointerException;
 
 class NotificationTargetTest {
 
-    @DisplayName("스페이스 코드로 스페이스 대상을 만든다")
+    @DisplayName("스페이스 코드로 방명록 대상을 만든다")
     @Test
-    void createSpaceTarget() {
+    void createGuestBookTarget() {
         // when
-        NotificationTarget target = NotificationTarget.space(SPACE_CODE);
+        NotificationTarget target = NotificationTarget.guestBook(SPACE_CODE);
 
         // then
         assertAll(
-            () -> assertThat(target.type()).isEqualTo(NotificationTargetType.SPACE),
+            () -> assertThat(target.type()).isEqualTo(NotificationTargetType.GUEST_BOOK),
             () -> assertThat(target.key()).isEqualTo(SPACE_CODE)
         );
     }
@@ -62,7 +62,7 @@ class NotificationTargetTest {
     @Test
     void throwExceptionWhenKeyIsNull() {
         // when & then
-        assertThatThrownBy(() -> NotificationTarget.space(null))
+        assertThatThrownBy(() -> NotificationTarget.guestBook(null))
             .isInstanceOf(BaseNullPointerException.class)
             .hasMessageContaining("알림 대상 키는 null일 수 없습니다.");
     }
@@ -71,7 +71,7 @@ class NotificationTargetTest {
     @Test
     void throwExceptionWhenKeyIsBlank() {
         // when & then
-        assertThatThrownBy(() -> NotificationTarget.space("   "))
+        assertThatThrownBy(() -> NotificationTarget.guestBook("   "))
             .isInstanceOfSatisfying(BaseException.class, exception ->
                 assertThat(exception.getStatusCode()).isEqualTo(500))
             .hasMessageContaining("알림 대상 키는 공백만 입력할 수 없습니다.");
@@ -84,7 +84,7 @@ class NotificationTargetTest {
         String key = "a".repeat(255);
 
         // when & then
-        assertThatCode(() -> NotificationTarget.space(key)).doesNotThrowAnyException();
+        assertThatCode(() -> NotificationTarget.guestBook(key)).doesNotThrowAnyException();
     }
 
     @DisplayName("대상 키가 255자를 초과하면 예외를 던진다")
@@ -94,7 +94,7 @@ class NotificationTargetTest {
         String key = "a".repeat(256);
 
         // when & then
-        assertThatThrownBy(() -> NotificationTarget.space(key))
+        assertThatThrownBy(() -> NotificationTarget.guestBook(key))
             .isInstanceOf(BaseException.class)
             .hasMessageContaining("알림 대상 키는 최대 255자까지 가능합니다.");
     }

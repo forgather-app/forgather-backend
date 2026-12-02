@@ -28,13 +28,13 @@ public record NotificationResponse(
     String body,
 
     @Schema(
-        description = "알림을 눌렀을 때 이동할 대상의 종류. SPACE: 스페이스, NOTICE: 공지. 이동할 대상이 없으면 null",
-        example = "SPACE",
+        description = "알림을 눌렀을 때 이동할 대상의 종류. GUEST_BOOK: 스페이스의 방명록, NOTICE: 공지. 이동할 대상이 없으면 null",
+        example = "GUEST_BOOK",
         nullable = true)
     NotificationTargetType targetType,
 
     @Schema(
-        description = "이동할 대상의 키. targetType이 SPACE이면 스페이스 코드, NOTICE이면 공지 id. 이동할 대상이 없으면 null",
+        description = "이동할 대상의 키. targetType이 GUEST_BOOK이면 스페이스 코드, NOTICE이면 공지 id. 이동할 대상이 없으면 null",
         example = "1234567890",
         nullable = true)
     String targetKey,

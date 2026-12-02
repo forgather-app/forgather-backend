@@ -26,7 +26,7 @@ public final class GuestBookCardWrittenNotification {
         return new NotificationCommand(
             recipient,
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
-            NotificationTarget.space(space.getCode()),
+            NotificationTarget.guestBook(space.getCode()),
             null,
             Map.of(
                 "nickname", card.getNickname(),

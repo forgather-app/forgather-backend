@@ -160,7 +160,7 @@ class NotificationServiceTest extends TestOnContainer {
             () -> assertThat(saved.getType()).isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN),
             () -> assertThat(saved.getTitle()).isEqualTo(NotificationFixture.GUEST_BOOK_TITLE),
             () -> assertThat(saved.getBody()).isEqualTo(NotificationFixture.MESSAGE),
-            () -> assertThat(saved.getTargetType()).isEqualTo(NotificationTargetType.SPACE),
+            () -> assertThat(saved.getTargetType()).isEqualTo(NotificationTargetType.GUEST_BOOK),
             () -> assertThat(saved.getTargetKey()).isEqualTo(NotificationFixture.SPACE_CODE),
             () -> assertThat(saved.getDedupeKey()).isNull(),
             () -> assertThat(saved.getReadAt()).isNull(),
@@ -174,7 +174,8 @@ class NotificationServiceTest extends TestOnContainer {
     void createWithDedupeKey() {
         // given
         Host host = hostRepository.save(HostFixture.createHost());
-        NotificationCommand command = NotificationFixture.createCommandWithHostAndDedupeKey(host, "digest:abc:2026-10-25");
+        NotificationCommand command =
+            NotificationFixture.createCommandWithHostAndDedupeKey(host, "digest:abc:2026-10-25");
 
         // when
         Notification created = notificationService.create(command);

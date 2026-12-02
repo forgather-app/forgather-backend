@@ -30,7 +30,7 @@ public class NotificationFixture {
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
             GUEST_BOOK_TITLE,
             MESSAGE,
-            NotificationTarget.space(SPACE_CODE),
+            NotificationTarget.guestBook(SPACE_CODE),
             null
         );
     }
@@ -53,7 +53,7 @@ public class NotificationFixture {
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
             GUEST_BOOK_TITLE,
             MESSAGE,
-            NotificationTarget.space(SPACE_CODE),
+            NotificationTarget.guestBook(SPACE_CODE),
             dedupeKey
         );
     }
@@ -92,7 +92,7 @@ public class NotificationFixture {
         return new NotificationCommand(
             host,
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
-            NotificationTarget.space(SPACE_CODE),
+            NotificationTarget.guestBook(SPACE_CODE),
             null,
             Map.of()
         );
@@ -102,7 +102,7 @@ public class NotificationFixture {
         return new NotificationCommand(
             host,
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
-            NotificationTarget.space(SPACE_CODE),
+            NotificationTarget.guestBook(SPACE_CODE),
             dedupeKey,
             guestBookVariables()
         );

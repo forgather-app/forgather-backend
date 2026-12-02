@@ -97,7 +97,7 @@ class GuestBookServiceNotificationTest extends TestOnContainer {
             () -> assertThat(row.get("type")).isEqualTo("GUEST_BOOK_CARD_WRITTEN"),
             () -> assertThat(row.get("title")).isEqualTo(NICKNAME + "님이 방명록을 남겼어요"),
             () -> assertThat(row.get("body")).isEqualTo(MESSAGE),
-            () -> assertThat(row.get("target_type")).isEqualTo("SPACE"),
+            () -> assertThat(row.get("target_type")).isEqualTo("GUEST_BOOK"),
             () -> assertThat(row.get("target_key")).isEqualTo(space.getCode()),
             () -> assertThat(row.get("dedupe_key")).isNull(),
             () -> assertThat(row.get("read_at")).isNull()

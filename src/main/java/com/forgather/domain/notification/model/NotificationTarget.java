@@ -32,8 +32,11 @@ public record NotificationTarget(
         }
     }
 
-    public static NotificationTarget space(String spaceCode) {
-        return new NotificationTarget(NotificationTargetType.SPACE, spaceCode);
+    /**
+     * 스페이스의 방명록 화면. 방명록은 자체 식별자가 없어 키는 스페이스 코드다.
+     */
+    public static NotificationTarget guestBook(String spaceCode) {
+        return new NotificationTarget(NotificationTargetType.GUEST_BOOK, spaceCode);
     }
 
     public static NotificationTarget notice(Long noticeId) {

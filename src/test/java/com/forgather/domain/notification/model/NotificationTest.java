@@ -40,7 +40,7 @@ class NotificationTest {
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
             GUEST_BOOK_TITLE,
             MESSAGE,
-            NotificationTarget.space(SPACE_CODE),
+            NotificationTarget.guestBook(SPACE_CODE),
             "dedupe-key"
         );
 
@@ -50,7 +50,7 @@ class NotificationTest {
             () -> assertThat(notification.getType()).isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN),
             () -> assertThat(notification.getTitle()).isEqualTo(GUEST_BOOK_TITLE),
             () -> assertThat(notification.getBody()).isEqualTo(MESSAGE),
-            () -> assertThat(notification.getTargetType()).isEqualTo(NotificationTargetType.SPACE),
+            () -> assertThat(notification.getTargetType()).isEqualTo(NotificationTargetType.GUEST_BOOK),
             () -> assertThat(notification.getTargetKey()).isEqualTo(SPACE_CODE),
             () -> assertThat(notification.hasTarget()).isTrue(),
             () -> assertThat(notification.getDedupeKey()).isEqualTo("dedupe-key"),
