@@ -3,6 +3,7 @@ package com.forgather.domain.notification.model;
 import static com.forgather.fixture.NotificationTemplateFixture.create;
 import static com.forgather.fixture.NotificationTemplateFixture.createGuestBookCardWritten;
 import static com.forgather.fixture.NotificationTemplateFixture.createNoticePublished;
+import static com.forgather.fixture.NotificationTemplateFixture.createWithDescription;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,6 +33,47 @@ class NotificationTemplateTest {
             assertThatThrownBy(() -> create(null, "제목", "본문"))
                 .isInstanceOf(BaseNullPointerException.class)
                 .hasMessageContaining("알림 템플릿의 종류는 null일 수 없습니다.");
+        }
+
+        @DisplayName("설명을 주면 템플릿이 그 설명을 보관한다")
+        @Test
+        void keepDescription() {
+            // when
+            NotificationTemplate template = createWithDescription("운영자가 공지를 등록했을 때 보내는 알림");
+
+            // then
+            assertThat(template.getDescription()).isEqualTo("운영자가 공지를 등록했을 때 보내는 알림");
+        }
+
+        @DisplayName("설명이 null이면 템플릿을 만들 수 없다")
+        @Test
+        void rejectNullDescription() {
+            // when & then
+            assertThatThrownBy(() -> createWithDescription(null))
+                .isInstanceOf(BaseNullPointerException.class)
+                .hasMessageContaining("알림 템플릿 설명은 null일 수 없습니다.");
+        }
+
+        @DisplayName("설명이 공백만이면 서버 오류로 분류한 예외를 던진다")
+        @Test
+        void rejectBlankDescription() {
+            // when & then
+            assertThatThrownBy(() -> createWithDescription("   "))
+                .isInstanceOfSatisfying(BaseException.class, exception ->
+                    assertThat(exception.getStatusCode()).isEqualTo(500))
+                .hasMessageContaining("알림 템플릿 설명은 공백만 입력할 수 없습니다.");
+        }
+
+        @DisplayName("설명은 255자까지 허용하고 256자부터 예외를 던진다")
+        @Test
+        void rejectTooLongDescription() {
+            // when & then
+            assertAll(
+                () -> assertThatCode(() -> createWithDescription("가".repeat(255))).doesNotThrowAnyException(),
+                () -> assertThatThrownBy(() -> createWithDescription("가".repeat(256)))
+                    .isInstanceOf(BaseException.class)
+                    .hasMessageContaining("알림 템플릿 설명은 최대 255자까지 가능합니다.")
+            );
         }
 
         @DisplayName("제목 템플릿이 null이면 템플릿을 만들 수 없다")

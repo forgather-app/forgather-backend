@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.forgather.container.TestOnContainer;
 import com.forgather.domain.notification.model.NotificationContent;
+import com.forgather.domain.notification.model.NotificationTemplate;
 import com.forgather.domain.notification.model.NotificationType;
 import com.forgather.domain.notification.repository.NotificationTemplateRepository;
 import com.forgather.global.exception.BaseException;
@@ -56,6 +57,17 @@ class NotificationRendererTest extends TestOnContainer {
             .allSatisfy(type -> assertThat(notificationTemplateRepository.findByType(type))
                 .as("notification_template 시드가 없는 종류: %s", type)
                 .isPresent());
+    }
+
+    @DisplayName("방명록 작성 알림의 시드 템플릿에는 언제 누구에게 보내는지 설명이 들어 있다")
+    @Test
+    void seedHasDescription() {
+        // when
+        NotificationTemplate template =
+            notificationTemplateRepository.getByTypeOrThrow(NotificationType.GUEST_BOOK_CARD_WRITTEN);
+
+        // then
+        assertThat(template.getDescription()).isEqualTo("방문객이 방명록 카드를 남겼을 때 그 스페이스의 호스트에게 보내는 알림");
     }
 
     @DisplayName("방명록 작성 알림은 시드 템플릿으로 닉네임 제목과 고정 문구 본문을 만든다")

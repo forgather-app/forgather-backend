@@ -48,6 +48,7 @@ public class NotificationTemplate extends BaseTimeEntity {
     public static final String UK_TYPE = "UK_notification_template_type";
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z][A-Za-z0-9]*)\\}");
+    private static final int MAX_DESCRIPTION_LENGTH = 255;
     private static final int TITLE_TEMPLATE_COLUMN_LENGTH = 1000;
     private static final int BODY_TEMPLATE_COLUMN_LENGTH = 5000;
 
@@ -59,17 +60,27 @@ public class NotificationTemplate extends BaseTimeEntity {
     @Column(name = "type", nullable = false, length = 50)
     private NotificationType type;
 
+    @Column(name = "description", nullable = false, length = MAX_DESCRIPTION_LENGTH)
+    private String description;
+
     @Column(name = "title_template", nullable = false, length = TITLE_TEMPLATE_COLUMN_LENGTH)
     private String titleTemplate;
 
     @Column(name = "body_template", nullable = false, length = BODY_TEMPLATE_COLUMN_LENGTH)
     private String bodyTemplate;
 
-    public NotificationTemplate(NotificationType type, String titleTemplate, String bodyTemplate) {
+    public NotificationTemplate(
+        NotificationType type,
+        String description,
+        String titleTemplate,
+        String bodyTemplate
+    ) {
         validateType(type);
+        validateDescription(type, description);
         validateTemplate(type, titleTemplate, "제목");
         validateTemplate(type, bodyTemplate, "본문");
         this.type = type;
+        this.description = description;
         this.titleTemplate = titleTemplate;
         this.bodyTemplate = bodyTemplate;
     }
@@ -77,6 +88,20 @@ public class NotificationTemplate extends BaseTimeEntity {
     private static void validateType(NotificationType type) {
         if (type == null) {
             throw new BaseNullPointerException("알림 템플릿의 종류는 null일 수 없습니다.");
+        }
+    }
+
+    private static void validateDescription(NotificationType type, String description) {
+        if (description == null) {
+            throw new BaseNullPointerException("알림 템플릿 설명은 null일 수 없습니다. type: " + type);
+        }
+        if (description.isBlank()) {
+            throw new BaseException("알림 템플릿 설명은 공백만 입력할 수 없습니다. type: " + type,
+                HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        if (description.length() > MAX_DESCRIPTION_LENGTH) {
+            throw new BaseException("알림 템플릿 설명은 최대 %d자까지 가능합니다. type: %s, description.length: %d"
+                .formatted(MAX_DESCRIPTION_LENGTH, type, description.length()), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
