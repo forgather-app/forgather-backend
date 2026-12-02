@@ -65,11 +65,11 @@ class NotificationTemplateTest {
                 .hasMessageContaining("nickname");
         }
 
-        @DisplayName("선언된 변수 중 일부만 써도 템플릿을 만들 수 있다")
+        @DisplayName("선언된 변수를 쓰지 않는 고정 문구로도 템플릿을 만들 수 있다")
         @Test
-        void allowPartialUseOfDeclaredVariables() {
+        void allowTemplateWithoutVariables() {
             // when & then
-            assertThatCode(() -> create(NotificationType.GUEST_BOOK_CARD_WRITTEN, "새 방명록이 도착했어요", "{message}"))
+            assertThatCode(() -> create(NotificationType.GUEST_BOOK_CARD_WRITTEN, "새 방명록이 도착했어요", "확인해 보세요"))
                 .doesNotThrowAnyException();
         }
     }
@@ -78,19 +78,19 @@ class NotificationTemplateTest {
     @DisplayName("렌더링")
     class Rendering {
 
-        @DisplayName("방명록 작성 템플릿에 닉네임과 메시지를 치환해 제목과 본문을 만든다")
+        @DisplayName("방명록 작성 템플릿에 닉네임을 치환해 제목을 만들고 본문은 고정 문구다")
         @Test
         void renderGuestBookCardWritten() {
             // given
             NotificationTemplate template = createGuestBookCardWritten();
 
             // when
-            NotificationContent content = template.render(Map.of("nickname", "레오", "message", "전시 잘 봤어요"));
+            NotificationContent content = template.render(Map.of("nickname", "레오"));
 
             // then
             assertAll(
                 () -> assertThat(content.title()).isEqualTo("레오님이 방명록을 남겼어요"),
-                () -> assertThat(content.body()).isEqualTo("전시 잘 봤어요")
+                () -> assertThat(content.body()).isEqualTo("방명록에서 확인해 보세요")
             );
         }
 
@@ -114,15 +114,15 @@ class NotificationTemplateTest {
         @Test
         void doNotSubstituteInsideValues() {
             // given
-            NotificationTemplate template = createGuestBookCardWritten();
+            NotificationTemplate template =
+                create(NotificationType.GUEST_BOOK_CARD_WRITTEN, "{nickname}님이 방명록을 남겼어요", "{nickname}");
 
             // when
-            NotificationContent content =
-                template.render(Map.of("nickname", "{message}", "message", "$1 \\ {nickname}"));
+            NotificationContent content = template.render(Map.of("nickname", "$1 \\ {nickname}"));
 
             // then
             assertAll(
-                () -> assertThat(content.title()).isEqualTo("{message}님이 방명록을 남겼어요"),
+                () -> assertThat(content.title()).isEqualTo("$1 \\ {nickname}님이 방명록을 남겼어요"),
                 () -> assertThat(content.body()).isEqualTo("$1 \\ {nickname}")
             );
         }
@@ -131,17 +131,14 @@ class NotificationTemplateTest {
         @Test
         void renderEmojiAndLineBreak() {
             // given
-            NotificationTemplate template = createGuestBookCardWritten();
-            String message = "첫 줄\n👨‍👩‍👧‍👦 둘째 줄";
+            NotificationTemplate template = createNoticePublished();
+            String noticeTitle = "첫 줄\n👨‍👩‍👧‍👦 둘째 줄";
 
             // when
-            NotificationContent content = template.render(Map.of("nickname", "🤙레오", "message", message));
+            NotificationContent content = template.render(Map.of("noticeTitle", noticeTitle));
 
             // then
-            assertAll(
-                () -> assertThat(content.title()).isEqualTo("🤙레오님이 방명록을 남겼어요"),
-                () -> assertThat(content.body()).isEqualTo(message)
-            );
+            assertThat(content.body()).isEqualTo(noticeTitle);
         }
 
         @DisplayName("선언된 변수가 빠지면 서버 오류로 분류한 예외를 던진다")
@@ -151,7 +148,7 @@ class NotificationTemplateTest {
             NotificationTemplate template = createGuestBookCardWritten();
 
             // when & then
-            assertThatThrownBy(() -> template.render(Map.of("nickname", "레오")))
+            assertThatThrownBy(() -> template.render(Map.of()))
                 .isInstanceOfSatisfying(BaseException.class, exception ->
                     assertThat(exception.getStatusCode()).isEqualTo(500))
                 .hasMessageContaining("알림 템플릿 변수가 선언과 다릅니다.");
@@ -176,7 +173,6 @@ class NotificationTemplateTest {
             NotificationTemplate template = createGuestBookCardWritten();
             Map<String, String> variables = new HashMap<>();
             variables.put("nickname", null);
-            variables.put("message", "전시 잘 봤어요");
 
             // when & then
             assertThatThrownBy(() -> template.render(variables))

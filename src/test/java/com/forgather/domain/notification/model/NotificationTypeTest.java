@@ -10,14 +10,14 @@ import org.junit.jupiter.api.Test;
 
 class NotificationTypeTest {
 
-    @DisplayName("방명록 작성 알림은 닉네임과 메시지 변수를 선언 순서대로 가진다")
+    @DisplayName("방명록 작성 알림은 닉네임 변수만 가진다")
     @Test
     void guestBookCardWrittenDeclaresVariables() {
         // when
         Set<String> variables = NotificationType.GUEST_BOOK_CARD_WRITTEN.variables();
 
         // then
-        assertThat(variables).containsExactly("nickname", "message");
+        assertThat(variables).containsExactly("nickname");
     }
 
     @DisplayName("공지 등록 알림은 공지 제목 변수를 가진다")

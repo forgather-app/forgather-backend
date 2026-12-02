@@ -159,7 +159,7 @@ class NotificationServiceTest extends TestOnContainer {
             () -> assertThat(saved.getHost().getId()).isEqualTo(host.getId()),
             () -> assertThat(saved.getType()).isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN),
             () -> assertThat(saved.getTitle()).isEqualTo(NotificationFixture.GUEST_BOOK_TITLE),
-            () -> assertThat(saved.getBody()).isEqualTo(NotificationFixture.MESSAGE),
+            () -> assertThat(saved.getBody()).isEqualTo(NotificationFixture.GUEST_BOOK_BODY),
             () -> assertThat(saved.getTargetType()).isEqualTo(NotificationTargetType.GUEST_BOOK),
             () -> assertThat(saved.getTargetKey()).isEqualTo(NotificationFixture.SPACE_CODE),
             () -> assertThat(saved.getDedupeKey()).isNull(),

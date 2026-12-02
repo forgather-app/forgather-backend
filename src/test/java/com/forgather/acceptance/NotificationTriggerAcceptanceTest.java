@@ -151,7 +151,8 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
                 .isEqualTo("GUEST_BOOK_CARD_WRITTEN"),
             () -> assertThat(hostNotifications.getString("data.notifications[0].title"))
                 .isEqualTo("레오님이 방명록을 남겼어요"),
-            () -> assertThat(hostNotifications.getString("data.notifications[0].body")).isEqualTo("전시 잘 봤어요"),
+            () -> assertThat(hostNotifications.getString("data.notifications[0].body"))
+                .isEqualTo("방명록에서 확인해 보세요"),
             () -> assertThat(hostNotifications.getString("data.notifications[0].targetType")).isEqualTo("GUEST_BOOK"),
             () -> assertThat(hostNotifications.getString("data.notifications[0].targetKey"))
                 .isEqualTo(space.getCode()),

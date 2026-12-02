@@ -3,10 +3,10 @@ package com.forgather.domain.guestbook.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import com.forgather.domain.guestbook.model.GuestBookCard;
 import com.forgather.domain.host.model.Host;
@@ -37,41 +37,20 @@ class GuestBookCardWrittenNotificationTest {
             () -> assertThat(command.recipient()).isSameAs(host),
             () -> assertThat(command.type()).isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN),
             () -> assertThat(command.target()).isEqualTo(NotificationTarget.guestBook("spacecode1")),
-            () -> assertThat(command.dedupeKey()).isNull(),
-            () -> assertThat(command.variables().keySet())
-                .isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN.variables()),
-            () -> assertThat(command.variables())
-                .containsEntry("nickname", "레오")
-                .containsEntry("message", "전시 잘 봤어요")
+            () -> assertThat(command.dedupeKey()).isNull()
         );
     }
 
-    @DisplayName("메시지는 자르지 않고 500자 전체와 줄바꿈을 그대로 본문 변수에 담는다")
+    @DisplayName("방명록 작성 알림 요청의 변수는 작성자 닉네임뿐이고 카드 메시지는 담지 않는다")
     @Test
-    void keepWholeMessage() {
+    void containOnlyNickname() {
         // given
-        String message = "첫 줄\n" + "가".repeat(496);
-        GuestBookCard card = GuestBookCardFixture.createGuestBookCard(space, "레오", message);
+        GuestBookCard card = GuestBookCardFixture.createGuestBookCard(space, "레오", "전시 잘 봤어요");
 
         // when
         NotificationCommand command = GuestBookCardWrittenNotification.of(host, space, card);
 
         // then
-        assertThat(command.variables()).containsEntry("message", message);
-    }
-
-    @DisplayName("사진만 남겨 메시지가 비어 있으면 본문 변수에 대체 문구를 담는다")
-    @ParameterizedTest
-    @ValueSource(strings = {"", "   ", "\n"})
-    void replaceBlankMessage(String message) {
-        // given
-        GuestBookCard card = GuestBookCardFixture.createGuestBookCard(space, "레오", message);
-
-        // when
-        NotificationCommand command = GuestBookCardWrittenNotification.of(host, space, card);
-
-        // then
-        assertThat(command.variables())
-            .containsEntry("message", GuestBookCardWrittenNotification.EMPTY_MESSAGE_BODY);
+        assertThat(command.variables()).containsExactly(Map.entry("nickname", "레오"));
     }
 }

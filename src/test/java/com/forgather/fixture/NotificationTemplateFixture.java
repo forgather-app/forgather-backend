@@ -9,7 +9,7 @@ import com.forgather.domain.notification.model.NotificationType;
 public class NotificationTemplateFixture {
 
     public static final String GUEST_BOOK_TITLE_TEMPLATE = "{nickname}님이 방명록을 남겼어요";
-    public static final String GUEST_BOOK_BODY_TEMPLATE = "{message}";
+    public static final String GUEST_BOOK_BODY_TEMPLATE = "방명록에서 확인해 보세요";
     public static final String NOTICE_TITLE_TEMPLATE = "공지가 도착했어요.";
     public static final String NOTICE_BODY_TEMPLATE = "{noticeTitle}";
 

@@ -82,7 +82,7 @@ class GuestBookServiceNotificationTest extends TestOnContainer {
         return jdbcTemplate.queryForList("SELECT * FROM notification ORDER BY id");
     }
 
-    @DisplayName("방명록을 작성하면 커밋 뒤 스페이스 호스트에게 닉네임 제목과 메시지 본문의 알림이 한 건 생성된다")
+    @DisplayName("방명록을 작성하면 커밋 뒤 스페이스 호스트에게 닉네임 제목과 고정 문구 본문의 알림이 한 건 생성된다")
     @Test
     void createNotificationForSpaceHost() {
         // when
@@ -96,7 +96,7 @@ class GuestBookServiceNotificationTest extends TestOnContainer {
             () -> assertThat(((Number)row.get("host_id")).longValue()).isEqualTo(host.getId()),
             () -> assertThat(row.get("type")).isEqualTo("GUEST_BOOK_CARD_WRITTEN"),
             () -> assertThat(row.get("title")).isEqualTo(NICKNAME + "님이 방명록을 남겼어요"),
-            () -> assertThat(row.get("body")).isEqualTo(MESSAGE),
+            () -> assertThat(row.get("body")).isEqualTo("방명록에서 확인해 보세요"),
             () -> assertThat(row.get("target_type")).isEqualTo("GUEST_BOOK"),
             () -> assertThat(row.get("target_key")).isEqualTo(space.getCode()),
             () -> assertThat(row.get("dedupe_key")).isNull(),
@@ -104,16 +104,18 @@ class GuestBookServiceNotificationTest extends TestOnContainer {
         );
     }
 
-    @DisplayName("사진만 남겨 메시지가 비어 있으면 알림 본문이 대체 문구다")
+    @DisplayName("카드 메시지는 알림 제목과 본문 어디에도 담기지 않는다")
     @Test
-    void createNotificationWithBlankMessage() {
+    void doNotCopyMessageIntoNotification() {
         // when
-        writeCard(space, "");
+        writeCard(space, MESSAGE);
 
         // then
         assertThat(notificationRows()).singleElement()
-            .satisfies(row -> assertThat(row.get("body"))
-                .isEqualTo(GuestBookCardWrittenNotification.EMPTY_MESSAGE_BODY));
+            .satisfies(row -> assertAll(
+                () -> assertThat((String)row.get("title")).doesNotContain(MESSAGE),
+                () -> assertThat((String)row.get("body")).doesNotContain(MESSAGE)
+            ));
     }
 
     @DisplayName("스페이스 호스트가 탈퇴했으면 방명록 작성은 성공하고 알림은 생성되지 않는다")
@@ -172,7 +174,7 @@ class GuestBookServiceNotificationTest extends TestOnContainer {
     void keepWritingWhenNotificationCreationFails() {
         // given
         jdbcTemplate.update("UPDATE notification_template SET body_template = ? WHERE type = ?",
-            "{message} {unknown}", "GUEST_BOOK_CARD_WRITTEN");
+            "{unknown}", "GUEST_BOOK_CARD_WRITTEN");
 
         try {
             // when & then
@@ -183,7 +185,7 @@ class GuestBookServiceNotificationTest extends TestOnContainer {
             );
         } finally {
             jdbcTemplate.update("UPDATE notification_template SET body_template = ? WHERE type = ?",
-                "{message}", "GUEST_BOOK_CARD_WRITTEN");
+                "방명록에서 확인해 보세요", "GUEST_BOOK_CARD_WRITTEN");
         }
     }
 }

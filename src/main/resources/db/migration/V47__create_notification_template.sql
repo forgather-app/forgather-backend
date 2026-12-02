@@ -17,5 +17,5 @@ CREATE TABLE `notification_template`
 );
 
 INSERT INTO `notification_template` (`type`, `title_template`, `body_template`)
-VALUES ('GUEST_BOOK_CARD_WRITTEN', '{nickname}님이 방명록을 남겼어요', '{message}'),
+VALUES ('GUEST_BOOK_CARD_WRITTEN', '{nickname}님이 방명록을 남겼어요', '방명록에서 확인해 보세요'),
        ('NOTICE_PUBLISHED', '공지가 도착했어요.', '{noticeTitle}');

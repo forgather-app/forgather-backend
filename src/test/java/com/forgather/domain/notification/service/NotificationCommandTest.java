@@ -65,11 +65,11 @@ class NotificationCommandTest {
             new NotificationCommand(host, NotificationType.GUEST_BOOK_CARD_WRITTEN, null, null, variables);
 
         // when
-        variables.put("message", "바뀐 메시지");
+        variables.put("nickname", "바뀐 닉네임");
 
         // then
         assertAll(
-            () -> assertThat(command.variables()).containsEntry("message", NotificationFixture.MESSAGE),
+            () -> assertThat(command.variables()).containsEntry("nickname", NotificationFixture.NICKNAME),
             () -> assertThatThrownBy(() -> command.variables().put("extra", "값"))
                 .isInstanceOf(UnsupportedOperationException.class)
         );
@@ -85,7 +85,6 @@ class NotificationCommandTest {
         Host host = HostFixture.createHost();
         Map<String, String> variables = new HashMap<>();
         variables.put("nickname", null);
-        variables.put("message", NotificationFixture.MESSAGE);
 
         // when
         NotificationCommand command =

@@ -12,11 +12,14 @@ public class NotificationFixture {
 
     public static final String SPACE_CODE = "abcdefghij";
     public static final String NICKNAME = "레오";
-    public static final String MESSAGE = "전시 잘 봤어요";
     /**
      * V47 시드 템플릿 "{nickname}님이 방명록을 남겼어요"를 NICKNAME으로 렌더링한 결과.
      */
     public static final String GUEST_BOOK_TITLE = NICKNAME + "님이 방명록을 남겼어요";
+    /**
+     * V47 시드의 방명록 본문. 변수가 없는 고정 문구다.
+     */
+    public static final String GUEST_BOOK_BODY = "방명록에서 확인해 보세요";
     public static final String NOTICE_TITLE = "공지가 도착했어요.";
     public static final String NOTICE_BODY = "11월 정기 점검 안내";
 
@@ -29,7 +32,7 @@ public class NotificationFixture {
             host,
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
             GUEST_BOOK_TITLE,
-            MESSAGE,
+            GUEST_BOOK_BODY,
             NotificationTarget.guestBook(SPACE_CODE),
             null
         );
@@ -52,7 +55,7 @@ public class NotificationFixture {
             HostFixture.createHost(),
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
             GUEST_BOOK_TITLE,
-            MESSAGE,
+            GUEST_BOOK_BODY,
             NotificationTarget.guestBook(SPACE_CODE),
             dedupeKey
         );
@@ -78,7 +81,7 @@ public class NotificationFixture {
     }
 
     public static Map<String, String> guestBookVariables() {
-        return Map.of("nickname", NICKNAME, "message", MESSAGE);
+        return Map.of("nickname", NICKNAME);
     }
 
     public static NotificationCommand createCommandWithHost(Host host) {

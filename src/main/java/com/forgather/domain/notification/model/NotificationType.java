@@ -16,9 +16,10 @@ import java.util.Set;
 public enum NotificationType {
 
     /**
-     * 방문객이 방명록 카드를 남겼을 때 스페이스 호스트에게 보낸다. 대상은 스페이스(스페이스 코드)이며 중복 방지 키는 없다.
+     * 방문객이 방명록 카드를 남겼을 때 스페이스 호스트에게 보낸다. 대상은 방명록(스페이스 코드)이며 중복 방지 키는 없다.
+     * 카드 메시지는 알림에 담지 않는다. 카드가 삭제·숨김 처리돼도 알림은 남으므로 내용을 복사해 두지 않는다.
      */
-    GUEST_BOOK_CARD_WRITTEN("nickname", "message"),
+    GUEST_BOOK_CARD_WRITTEN("nickname"),
 
     /**
      * 운영자가 공지를 등록했을 때 탈퇴하지 않은 호스트 전원에게 보낸다.

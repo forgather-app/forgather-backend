@@ -1,7 +1,7 @@
 package com.forgather.domain.notification.model;
 
 import static com.forgather.fixture.NotificationFixture.GUEST_BOOK_TITLE;
-import static com.forgather.fixture.NotificationFixture.MESSAGE;
+import static com.forgather.fixture.NotificationFixture.GUEST_BOOK_BODY;
 import static com.forgather.fixture.NotificationFixture.SPACE_CODE;
 import static com.forgather.fixture.NotificationFixture.createNotification;
 import static com.forgather.fixture.NotificationFixture.createNotificationWithDedupeKey;
@@ -39,7 +39,7 @@ class NotificationTest {
             host,
             NotificationType.GUEST_BOOK_CARD_WRITTEN,
             GUEST_BOOK_TITLE,
-            MESSAGE,
+            GUEST_BOOK_BODY,
             NotificationTarget.guestBook(SPACE_CODE),
             "dedupe-key"
         );
@@ -49,7 +49,7 @@ class NotificationTest {
             () -> assertThat(notification.getHost()).isSameAs(host),
             () -> assertThat(notification.getType()).isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN),
             () -> assertThat(notification.getTitle()).isEqualTo(GUEST_BOOK_TITLE),
-            () -> assertThat(notification.getBody()).isEqualTo(MESSAGE),
+            () -> assertThat(notification.getBody()).isEqualTo(GUEST_BOOK_BODY),
             () -> assertThat(notification.getTargetType()).isEqualTo(NotificationTargetType.GUEST_BOOK),
             () -> assertThat(notification.getTargetKey()).isEqualTo(SPACE_CODE),
             () -> assertThat(notification.hasTarget()).isTrue(),

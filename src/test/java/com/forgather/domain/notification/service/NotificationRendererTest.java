@@ -58,17 +58,17 @@ class NotificationRendererTest extends TestOnContainer {
                 .isPresent());
     }
 
-    @DisplayName("방명록 작성 알림은 시드 템플릿으로 닉네임 제목과 메시지 본문을 만든다")
+    @DisplayName("방명록 작성 알림은 시드 템플릿으로 닉네임 제목과 고정 문구 본문을 만든다")
     @Test
     void renderGuestBookCardWritten() {
         // when
         NotificationContent content = notificationRenderer.render(
-            NotificationType.GUEST_BOOK_CARD_WRITTEN, Map.of("nickname", "레오", "message", "전시 잘 봤어요"));
+            NotificationType.GUEST_BOOK_CARD_WRITTEN, Map.of("nickname", "레오"));
 
         // then
         assertAll(
             () -> assertThat(content.title()).isEqualTo("레오님이 방명록을 남겼어요"),
-            () -> assertThat(content.body()).isEqualTo("전시 잘 봤어요")
+            () -> assertThat(content.body()).isEqualTo("방명록에서 확인해 보세요")
         );
     }
 
@@ -95,7 +95,7 @@ class NotificationRendererTest extends TestOnContainer {
 
         // when
         NotificationContent content = notificationRenderer.render(
-            NotificationType.GUEST_BOOK_CARD_WRITTEN, Map.of("nickname", "레오", "message", "전시 잘 봤어요"));
+            NotificationType.GUEST_BOOK_CARD_WRITTEN, Map.of("nickname", "레오"));
 
         // then
         assertThat(content.title()).isEqualTo("새 방명록: 레오");
