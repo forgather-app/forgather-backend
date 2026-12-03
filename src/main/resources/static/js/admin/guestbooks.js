@@ -1,28 +1,18 @@
 document.addEventListener('DOMContentLoaded', () => {
     const element = id => document.getElementById(id);
-    const spaceFilter = element('spaceFilter');
+    const spaceCodeInput = element('spaceCodeInput');
     const rows = element('guestBookRows');
     const pagination = element('pagination');
     const modal = element('detailModal');
     const detailButtonTemplate = element('detailButtonTemplate');
+    const pageUrl = new URL(window.location.href);
+    let appliedSpaceCode = pageUrl.searchParams.get('spaceCode')?.trim() ?? '';
     let listRequest = 0;
     let detailRequest = 0;
+    spaceCodeInput.value = appliedSpaceCode;
 
     function formatDate(value) {
         return value ? value.replace('T', ' ').slice(0, 19) : '-';
-    }
-
-    async function loadSpaces() {
-        try {
-            const spaces = await API.get('/guestbooks/spaces');
-            for (const space of spaces) {
-                spaceFilter.add(new Option(`${space.name} (${space.code})`, space.code));
-            }
-            spaceFilter.disabled = false;
-        } catch (error) {
-            element('spaceError').textContent = `스페이스 목록을 불러오지 못했습니다. ${error.message}`;
-            element('spaceError').hidden = false;
-        }
     }
 
     function detailButton(label, onClick) {
@@ -59,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
         rows.replaceChildren();
         pagination.style.display = 'none';
         try {
-            const result = await API.get('/guestbooks', {page, spaceCode: spaceFilter.value || null});
+            const result = await API.get('/guestbooks', {page, spaceCode: appliedSpaceCode || null});
             if (request !== listRequest) return;
 
             result.guestBooks.forEach(renderRow);
@@ -149,10 +139,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    spaceFilter.addEventListener('change', () => loadList());
+    function applySpaceCode(spaceCode) {
+        appliedSpaceCode = spaceCode.trim();
+        spaceCodeInput.value = appliedSpaceCode;
+        if (appliedSpaceCode) {
+            pageUrl.searchParams.set('spaceCode', appliedSpaceCode);
+        } else {
+            pageUrl.searchParams.delete('spaceCode');
+        }
+        window.history.replaceState(window.history.state, '', pageUrl);
+        loadList();
+    }
+
+    element('spaceSearchForm').addEventListener('submit', event => {
+        event.preventDefault();
+        applySpaceCode(spaceCodeInput.value);
+    });
+    element('resetSpaceSearch').addEventListener('click', () => applySpaceCode(''));
     element('closeDetail').addEventListener('click', () => modal.close());
     element('logoutBtn')?.addEventListener('click', () => Auth.logout());
 
-    loadSpaces();
     loadList();
 });

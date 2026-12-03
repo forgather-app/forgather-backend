@@ -13,7 +13,6 @@ import org.springframework.util.StringUtils;
 import com.forgather.back_office.dto.AdminGuestBookDetailResponse;
 import com.forgather.back_office.dto.AdminGuestBookDetailResponse.PhotoResponse;
 import com.forgather.back_office.dto.AdminGuestBookResponse;
-import com.forgather.back_office.dto.AdminGuestBookSpaceResponse;
 import com.forgather.back_office.dto.AdminGuestBookSummaryResponse;
 import com.forgather.back_office.repository.AdminGuestBookRepository;
 import com.forgather.domain.guestbook.model.GuestBookCard;
@@ -46,9 +45,5 @@ public class AdminGuestBookService {
             .map(photo -> new PhotoResponse(photo.getOriginalName(), contentsStorage.issueReadUrl(photo.getPath())))
             .toList();
         return AdminGuestBookDetailResponse.of(guestBook, photos);
-    }
-
-    public List<AdminGuestBookSpaceResponse> getSpaceOptions() {
-        return adminGuestBookRepository.findAllActiveSpaceOptions();
     }
 }

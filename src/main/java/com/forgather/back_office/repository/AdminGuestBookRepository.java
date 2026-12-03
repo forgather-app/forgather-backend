@@ -1,6 +1,5 @@
 package com.forgather.back_office.repository;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -8,7 +7,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.forgather.back_office.dto.AdminGuestBookSpaceResponse;
 import com.forgather.back_office.dto.AdminGuestBookSummaryResponse;
 import com.forgather.domain.guestbook.model.GuestBookCard;
 import com.forgather.global.exception.NotFoundException;
@@ -48,12 +46,4 @@ public interface AdminGuestBookRepository {
         return findActiveByIdWithSpace(guestBookId)
             .orElseThrow(() -> new NotFoundException("존재하지 않는 방명록입니다. guestBookId: " + guestBookId));
     }
-
-    @Query("""
-        SELECT new com.forgather.back_office.dto.AdminGuestBookSpaceResponse(s.code, s.name)
-        FROM Space s
-        WHERE s.deletedAt IS NULL
-        ORDER BY s.name ASC, s.id ASC
-        """)
-    List<AdminGuestBookSpaceResponse> findAllActiveSpaceOptions();
 }

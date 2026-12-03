@@ -112,10 +112,10 @@ class AdminGuestBookAcceptanceTest extends AcceptanceTest {
             .andExpect(jsonPath("$.totalCount").value(2))
             .andExpect(jsonPath("$.guestBooks[0].id").value(lowerId.getId().intValue()))
             .andExpect(jsonPath("$.guestBooks[1].id").value(older.getId().intValue()));
-        mockMvc.perform(adminGet("/admin/guestbooks/spaces"))
+        mockMvc.perform(adminGet("/admin/guestbooks?spaceCode=" + publicSpace.getCode().substring(0, 5)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].code").value(publicSpace.getCode()))
-            .andExpect(jsonPath("$[1].code").value(privateSpace.getCode()));
+            .andExpect(jsonPath("$.totalCount").value(0))
+            .andExpect(jsonPath("$.guestBooks").isEmpty());
     }
 
     @DisplayName("상세는 전체 본문과 현재 사진을 제공하며 호스트 읽음 상태를 바꾸지 않는다")
@@ -144,7 +144,8 @@ class AdminGuestBookAcceptanceTest extends AcceptanceTest {
         // when & then
         mockMvc.perform(adminGet("/view/admin/guestbooks"))
             .andExpect(status().isOk())
-            .andExpect(content().string(containsString("전체 스페이스")));
+            .andExpect(content().string(containsString("스페이스 코드")))
+            .andExpect(content().string(containsString("10자리 코드")));
         mockMvc.perform(get("/view/admin/guestbooks")).andExpect(status().is3xxRedirection());
         mockMvc.perform(get("/admin/guestbooks")).andExpect(status().isUnauthorized());
     }

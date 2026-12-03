@@ -13,15 +13,26 @@
         <div class="max-w-7xl mx-auto px-lg">
             <h2 class="mb-lg text-3xl font-bold text-text-primary">방명록</h2>
 
-            <div class="flex flex-wrap items-center gap-md mb-lg p-md bg-surface rounded-lg shadow-sm">
-                <label for="spaceFilter" class="text-sm font-semibold text-text-primary">스페이스</label>
-                <select id="spaceFilter"
-                        class="max-w-full min-h-[44px] px-md text-sm border border-border-color rounded-lg bg-surface text-text-primary"
-                        disabled>
-                    <option value="">전체 스페이스</option>
-                </select>
-                <p id="spaceError" role="alert" class="text-sm text-danger" hidden></p>
-            </div>
+            <form id="spaceSearchForm" class="flex flex-wrap items-center gap-md mb-lg p-md bg-surface rounded-lg shadow-sm">
+                <label for="spaceCodeInput" class="text-sm font-semibold text-text-primary whitespace-nowrap">
+                    스페이스 코드
+                </label>
+                <input id="spaceCodeInput" type="text" maxlength="10" placeholder="10자리 코드" autocomplete="off"
+                       class="w-48 max-w-full min-h-[44px] px-md py-2.5 text-sm font-mono border border-border-color
+                              rounded-lg bg-surface text-text-primary placeholder-text-muted
+                              focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                <button type="submit"
+                        class="min-h-[44px] px-lg py-2.5 text-sm font-medium text-white bg-primary rounded-lg
+                               hover:bg-primary-hover active:scale-[0.98] transition-all duration-200 cursor-pointer">
+                    검색
+                </button>
+                <button id="resetSpaceSearch" type="button"
+                        class="min-h-[44px] px-md py-2.5 text-sm font-medium text-text-secondary bg-surface
+                               border border-border-color rounded-lg hover:bg-bg-color hover:text-text-primary
+                               active:scale-[0.98] transition-all duration-200 cursor-pointer">
+                    초기화
+                </button>
+            </form>
 
             <p id="listStatus" role="status" class="mb-md text-sm text-text-secondary" hidden></p>
             <p id="listError" role="alert" class="mb-md text-sm text-danger" hidden></p>
