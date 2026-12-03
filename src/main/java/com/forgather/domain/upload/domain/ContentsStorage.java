@@ -25,6 +25,8 @@ public interface ContentsStorage {
      */
     String issueSignedUrl(String path, String contentType, long contentLength);
 
+    String issueReadUrl(String path);
+
     String getRootDirectory();
 
     void deletePhotos(List<? extends Photo> deletedPhotos);

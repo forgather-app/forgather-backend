@@ -26,6 +26,11 @@ public class FakeContentStorage implements ContentsStorage {
     }
 
     @Override
+    public String issueReadUrl(String path) {
+        return "https://example.test/" + path;
+    }
+
+    @Override
     public String getRootDirectory() {
         return "photogather/v2";
     }

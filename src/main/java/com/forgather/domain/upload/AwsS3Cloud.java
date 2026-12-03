@@ -18,10 +18,12 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.Delete;
 import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectsResponse;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Error;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
@@ -147,6 +149,19 @@ public class AwsS3Cloud implements ContentsStorage {
 
         PresignedPutObjectRequest preSignedRequest = s3Presigner.presignPutObject(preSignRequest);
         return preSignedRequest.url().toString();
+    }
+
+    @Override
+    public String issueReadUrl(String path) {
+        GetObjectRequest objectRequest = GetObjectRequest.builder()
+            .bucket(s3Properties.getBucketName())
+            .key(path)
+            .build();
+        GetObjectPresignRequest request = GetObjectPresignRequest.builder()
+            .signatureDuration(Duration.ofMinutes(10))
+            .getObjectRequest(objectRequest)
+            .build();
+        return s3Presigner.presignGetObject(request).url().toString();
     }
 
     @Override
