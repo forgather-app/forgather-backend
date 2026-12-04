@@ -12,6 +12,7 @@ import com.forgather.back_office.dto.AdminNoticeDetailResponse;
 import com.forgather.back_office.dto.AdminNoticeNotificationResponse;
 import com.forgather.back_office.dto.AdminNoticeResponse;
 import com.forgather.back_office.dto.RegisterNoticeRequest;
+import com.forgather.back_office.dto.SendNoticeNotificationRequest;
 import com.forgather.back_office.dto.UpdateNoticeRequest;
 import com.forgather.domain.notice.model.Notice;
 import com.forgather.domain.notice.repository.NoticeRepository;
@@ -34,7 +35,7 @@ public class AdminNoticeService {
 
     /**
      * 공지를 등록한다. 등록만으로는 알림을 만들지 않는다.
-     * 공지 알림은 관리자가 고른 공지에 대해서만 {@link #sendNotification(Long)}으로 수동으로 보낸다.
+     * 공지 알림은 관리자가 고른 공지에 대해서만 {@link #sendNotification(Long, SendNoticeNotificationRequest)}으로 수동으로 보낸다.
      */
     @Transactional
     public AdminNoticeDetailResponse create(RegisterNoticeRequest request) {
@@ -42,9 +43,13 @@ public class AdminNoticeService {
         return AdminNoticeDetailResponse.from(notice);
     }
 
+    /**
+     * 공지 제목·본문을 수정한다. 알림 발송과 같은 공지 행 잠금으로 시작해, 발송 중이면 발송이 커밋된 뒤 실행된다.
+     * 잠그지 않고 읽으면 커밋 전의 발송 시각을 읽고, 모든 열을 UPDATE하면서 발송이 기록한 시각을 지운다.
+     */
     @Transactional
     public AdminNoticeDetailResponse update(Long noticeId, UpdateNoticeRequest request) {
-        Notice notice = noticeRepository.getByIdAndDeletedAtIsNullOrThrow(noticeId);
+        Notice notice = noticeRepository.getByIdAndDeletedAtIsNullWithLockOrThrow(noticeId);
         String title = request.title() != null ? request.title() : notice.getTitle();
         String body = request.body() != null ? request.body() : notice.getBody();
         notice.update(title, body);
@@ -67,7 +72,8 @@ public class AdminNoticeService {
     /**
      * 공지 알림을 탈퇴하지 않은 호스트 전원에게 만든다. 알림 생성과 발송 시각 기록을 한 트랜잭션에서 처리하므로,
      * 알림 생성이 실패하면 발송 시각도 남지 않고 예외가 관리자에게 그대로 전달된다.
-     * 이미 받은 호스트는 건너뛰므로 재발송하면 그 사이 가입한 호스트에게만 만들어진다.
+     * 알림 제목·본문은 템플릿을 쓰지 않고 관리자가 요청에 쓴 문구를 그대로 저장한다.
+     * 이미 받은 호스트는 건너뛰므로 재발송하면 그 사이 가입한 호스트에게만, 그때 쓴 문구로 만들어진다.
      * 새로 만든 알림이 없으면 발송 시각을 바꾸지 않는다.
      * <p>
      * 공지 행을 잠그고 시작해 같은 공지의 동시 발송을 직렬화한다. 뒤의 요청은 앞의 요청이 커밋된 뒤 실행되어
@@ -75,9 +81,10 @@ public class AdminNoticeService {
      * 발송 시각은 컬럼(TIMESTAMP)과 같은 초 단위로 잘라 응답과 이후 조회의 값을 맞춘다.
      */
     @Transactional
-    public AdminNoticeNotificationResponse sendNotification(Long noticeId) {
+    public AdminNoticeNotificationResponse sendNotification(Long noticeId, SendNoticeNotificationRequest request) {
         Notice notice = noticeRepository.getByIdAndDeletedAtIsNullWithLockOrThrow(noticeId);
-        int createdCount = notificationService.createForAllActiveHosts(NoticeNotification.broadcastCommand(notice));
+        int createdCount = notificationService.createForAllActiveHosts(
+            NoticeNotification.broadcastCommand(notice, request.title(), request.body()));
         if (createdCount > 0) {
             notice.markNotificationSent(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
         }

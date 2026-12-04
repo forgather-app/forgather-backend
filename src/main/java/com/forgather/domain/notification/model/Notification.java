@@ -124,8 +124,7 @@ public class Notification extends SoftDeleteEntity {
     /**
      * 제목·본문을 알림 저장 규칙(공백 금지, 표시 글자 수 상한)으로 검증한다.
      * 엔티티를 만들지 않고 여러 행을 한 번에 저장하는 경로(호스트 전원 알림)도 같은 규칙을 쓰기 위해 공개한다.
-     * 제목·본문은 서버가 템플릿으로 만드는 값이라 검증 실패는 서버 오류로 분류한다.
-     * 사용자가 자유 문구를 입력하는 경로가 생기면 그 경로에서 400으로 바꾼다.
+     * 검증 실패는 서버 오류로 분류한다. 템플릿으로 만든 값이거나, 관리자가 쓴 문구라면 요청 검증(400)을 이미 통과한 값이기 때문이다.
      */
     public static void validateContent(String title, String body) {
         validateTitle(title);
