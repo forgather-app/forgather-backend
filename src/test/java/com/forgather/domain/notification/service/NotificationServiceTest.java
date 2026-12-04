@@ -9,6 +9,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,12 +30,16 @@ import com.forgather.domain.host.repository.HostRepository;
 import com.forgather.domain.notification.dto.NotificationResponse;
 import com.forgather.domain.notification.dto.NotificationsResponse;
 import com.forgather.domain.notification.model.Notification;
+import com.forgather.domain.notification.model.NotificationTarget;
 import com.forgather.domain.notification.model.NotificationTargetType;
 import com.forgather.domain.notification.model.NotificationType;
 import com.forgather.domain.notification.repository.NotificationRepository;
+import com.forgather.domain.notification.repository.NotificationSettingRepository;
 import com.forgather.domain.notification.repository.jpa.NotificationJpaRepository;
 import com.forgather.fixture.HostFixture;
+import com.forgather.fixture.NotificationBroadcastCommandFixture;
 import com.forgather.fixture.NotificationFixture;
+import com.forgather.fixture.NotificationSettingFixture;
 import com.forgather.global.exception.BaseException;
 import com.forgather.global.exception.BaseNullPointerException;
 import com.forgather.global.exception.ConflictException;
@@ -45,9 +51,13 @@ import jakarta.persistence.EntityManager;
 @Transactional
 class NotificationServiceTest extends TestOnContainer {
 
+    private static final Long NOTICE_ID = 7L;
+
     private final NotificationService notificationService;
+    private final NotificationRenderer notificationRenderer;
     private final NotificationJpaRepository notificationJpaRepository;
     private final NotificationRepository notificationRepository;
+    private final NotificationSettingRepository notificationSettingRepository;
     private final HostRepository hostRepository;
     private final EntityManager entityManager;
     private final JdbcTemplate jdbcTemplate;
@@ -55,15 +65,19 @@ class NotificationServiceTest extends TestOnContainer {
     @Autowired
     public NotificationServiceTest(
         NotificationService notificationService,
+        NotificationRenderer notificationRenderer,
         NotificationJpaRepository notificationJpaRepository,
         NotificationRepository notificationRepository,
+        NotificationSettingRepository notificationSettingRepository,
         HostRepository hostRepository,
         EntityManager entityManager,
         JdbcTemplate jdbcTemplate
     ) {
         this.notificationService = notificationService;
+        this.notificationRenderer = notificationRenderer;
         this.notificationJpaRepository = notificationJpaRepository;
         this.notificationRepository = notificationRepository;
+        this.notificationSettingRepository = notificationSettingRepository;
         this.hostRepository = hostRepository;
         this.entityManager = entityManager;
         this.jdbcTemplate = jdbcTemplate;
@@ -104,7 +118,30 @@ class NotificationServiceTest extends TestOnContainer {
             "SELECT updated_at FROM notification WHERE id = ?", LocalDateTime.class, notification.getId());
     }
 
-    @DisplayName("알림을 생성하면 종류의 템플릿으로 렌더링한 제목과 본문이 저장된다")
+    private LocalDateTime deletedAtOf(Notification notification) {
+        return jdbcTemplate.queryForObject(
+            "SELECT deleted_at FROM notification WHERE id = ?", LocalDateTime.class, notification.getId());
+    }
+
+    private Host saveWithdrawnHost() {
+        Host host = HostFixture.createHost();
+        host.delete();
+        return hostRepository.save(host);
+    }
+
+    /**
+     * 호스트 전원 알림은 네이티브 INSERT라 영속성 컨텍스트에 없으므로 SQL로 확인한다.
+     */
+    private List<Map<String, Object>> notificationRowsOfType(NotificationType type) {
+        return jdbcTemplate.queryForList("SELECT * FROM notification WHERE type = ? ORDER BY host_id", type.name());
+    }
+
+    private List<Long> notifiedHostIds(NotificationType type) {
+        return jdbcTemplate.queryForList(
+            "SELECT host_id FROM notification WHERE type = ? ORDER BY host_id", Long.class, type.name());
+    }
+
+    @DisplayName("알림을 생성하면 DB 템플릿으로 렌더링한 제목과 본문이 저장된다")
     @Test
     void createRendersTitleAndBody() {
         // given
@@ -120,10 +157,10 @@ class NotificationServiceTest extends TestOnContainer {
         Notification saved = notificationJpaRepository.findById(created.getId()).orElseThrow();
         assertAll(
             () -> assertThat(saved.getHost().getId()).isEqualTo(host.getId()),
-            () -> assertThat(saved.getType()).isEqualTo(NotificationType.PLACEHOLDER),
-            () -> assertThat(saved.getTitle()).isEqualTo("임시 알림"),
-            () -> assertThat(saved.getBody()).isEqualTo("임시 알림 본문 " + NotificationFixture.TEMPLATE_ARG),
-            () -> assertThat(saved.getTargetType()).isEqualTo(NotificationTargetType.SPACE),
+            () -> assertThat(saved.getType()).isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN),
+            () -> assertThat(saved.getTitle()).isEqualTo(NotificationFixture.GUEST_BOOK_TITLE),
+            () -> assertThat(saved.getBody()).isEqualTo(NotificationFixture.GUEST_BOOK_BODY),
+            () -> assertThat(saved.getTargetType()).isEqualTo(NotificationTargetType.GUEST_BOOK),
             () -> assertThat(saved.getTargetKey()).isEqualTo(NotificationFixture.SPACE_CODE),
             () -> assertThat(saved.getDedupeKey()).isNull(),
             () -> assertThat(saved.getReadAt()).isNull(),
@@ -137,7 +174,8 @@ class NotificationServiceTest extends TestOnContainer {
     void createWithDedupeKey() {
         // given
         Host host = hostRepository.save(HostFixture.createHost());
-        NotificationCommand command = NotificationFixture.createCommandWithHostAndDedupeKey(host, "digest:abc:2026-10-25");
+        NotificationCommand command =
+            NotificationFixture.createCommandWithHostAndDedupeKey(host, "digest:abc:2026-10-25");
 
         // when
         Notification created = notificationService.create(command);
@@ -183,17 +221,19 @@ class NotificationServiceTest extends TestOnContainer {
         );
     }
 
-    @DisplayName("템플릿 인자가 부족하면 알림을 생성할 수 없다")
+    @DisplayName("템플릿 변수가 선언과 다르면 알림을 생성할 수 없다")
     @Test
-    void rejectMissingTemplateArgs() {
+    void rejectMismatchedVariables() {
         // given
         Host host = hostRepository.save(HostFixture.createHost());
-        NotificationCommand command = new NotificationCommand(host, NotificationType.PLACEHOLDER, null, null, null);
+        NotificationCommand command = NotificationFixture.createInvalidTemplateCommandWithHost(host);
 
         // when & then
         assertThatThrownBy(() -> notificationService.create(command))
-            .isInstanceOf(BaseException.class)
-            .hasMessageContaining("알림 템플릿 인자가 올바르지 않습니다.");
+            .isInstanceOfSatisfying(BaseException.class, exception ->
+                assertThat(exception.getStatusCode()).isEqualTo(500))
+            .hasMessageContaining("알림 템플릿 변수가 선언과 다릅니다.");
+        assertThat(notificationJpaRepository.count()).isZero();
     }
 
     @DisplayName("생성 요청이 null이면 알림을 생성할 수 없다")
@@ -216,7 +256,7 @@ class NotificationServiceTest extends TestOnContainer {
         Mockito.when(repository.existsByDedupeKey(anyString())).thenReturn(false);
         Mockito.when(repository.saveAndFlush(any()))
             .thenThrow(uniqueViolation("notification." + Notification.UK_DEDUPE_KEY));
-        NotificationService service = new NotificationService(repository);
+        NotificationService service = new NotificationService(repository, notificationRenderer);
         NotificationCommand command =
             NotificationFixture.createCommandWithHostAndDedupeKey(HostFixture.createHostWithId(1L), "race-key");
 
@@ -235,7 +275,7 @@ class NotificationServiceTest extends TestOnContainer {
         Mockito.when(repository.existsByDedupeKey(anyString())).thenReturn(false);
         DataIntegrityViolationException violation = foreignKeyViolation("notification.FK_host_TO_notification");
         Mockito.when(repository.saveAndFlush(any())).thenThrow(violation);
-        NotificationService service = new NotificationService(repository);
+        NotificationService service = new NotificationService(repository, notificationRenderer);
         NotificationCommand command =
             NotificationFixture.createCommandWithHostAndDedupeKey(HostFixture.createHostWithId(1L), "race-key");
 
@@ -418,6 +458,247 @@ class NotificationServiceTest extends TestOnContainer {
             () -> assertThat(updatedCount).isEqualTo(2),
             () -> assertThat(readAtOf(arrivedAfterListing)).isNotNull(),
             () -> assertThat(notificationService.countUnread(host).unreadCount()).isZero()
+        );
+    }
+
+    @DisplayName("호스트 전원 알림은 탈퇴하지 않은 호스트마다 한 건씩 DB 템플릿으로 렌더링한 내용으로 만들어진다")
+    @Test
+    void createForAllActiveHosts() {
+        // given
+        Host first = saveHost();
+        Host second = saveHost();
+        Host third = saveHost();
+
+        // when
+        int created = notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+
+        // then
+        List<Map<String, Object>> rows = notificationRowsOfType(NotificationType.NOTICE_PUBLISHED);
+        assertAll(
+            () -> assertThat(created).isEqualTo(3),
+            () -> assertThat(rows).extracting(row -> ((Number)row.get("host_id")).longValue())
+                .containsExactly(first.getId(), second.getId(), third.getId()),
+            () -> assertThat(rows).allSatisfy(row -> assertAll(
+                () -> assertThat(row.get("title")).isEqualTo("공지가 도착했어요."),
+                () -> assertThat(row.get("body")).isEqualTo(NotificationBroadcastCommandFixture.NOTICE_TITLE),
+                () -> assertThat(row.get("target_type")).isEqualTo("NOTICE"),
+                () -> assertThat(row.get("target_key")).isEqualTo(String.valueOf(NOTICE_ID)),
+                () -> assertThat(row.get("dedupe_key")).isEqualTo("NOTICE:7:" + row.get("host_id")),
+                () -> assertThat(row.get("read_at")).isNull(),
+                () -> assertThat(row.get("sent_at")).isNull(),
+                () -> assertThat(row.get("deleted_at")).isNull(),
+                () -> assertThat(row.get("created_at")).isNotNull(),
+                () -> assertThat(row.get("updated_at")).isEqualTo(row.get("created_at"))
+            ))
+        );
+    }
+
+    @DisplayName("호스트 전원 알림은 탈퇴한 호스트를 제외하고 푸시 설정을 끈 호스트에게는 만든다")
+    @Test
+    void createForAllActiveHostsExcludesWithdrawnAndIncludesPushDisabled() {
+        // given
+        Host active = saveHost();
+        Host pushDisabled = saveHost();
+        notificationSettingRepository.save(NotificationSettingFixture.createDisabled(pushDisabled));
+        saveWithdrawnHost();
+
+        // when
+        int created = notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+
+        // then
+        assertAll(
+            () -> assertThat(created).isEqualTo(2),
+            () -> assertThat(notifiedHostIds(NotificationType.NOTICE_PUBLISHED))
+                .containsExactly(active.getId(), pushDisabled.getId())
+        );
+    }
+
+    @DisplayName("같은 호스트 전원 알림을 다시 실행하면 이미 받은 호스트는 건너뛰고 새 호스트에게만 만든다")
+    @Test
+    void createForAllActiveHostsSkipsExistingDedupeKeys() {
+        // given
+        Host existing = saveHost();
+        notificationService.createForAllActiveHosts(NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+        Host joinedLater = saveHost();
+
+        // when
+        int created = notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+
+        // then
+        assertAll(
+            () -> assertThat(created).isEqualTo(1),
+            () -> assertThat(notifiedHostIds(NotificationType.NOTICE_PUBLISHED))
+                .containsExactly(existing.getId(), joinedLater.getId())
+        );
+    }
+
+    @DisplayName("다른 공지의 호스트 전원 알림은 중복 방지 키가 달라 같은 호스트에게도 만들어진다")
+    @Test
+    void createForAllActiveHostsForAnotherNotice() {
+        // given
+        saveHost();
+        notificationService.createForAllActiveHosts(NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+
+        // when
+        int created = notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID + 1));
+
+        // then
+        assertAll(
+            () -> assertThat(created).isEqualTo(1),
+            () -> assertThat(notificationRowsOfType(NotificationType.NOTICE_PUBLISHED)).hasSize(2)
+        );
+    }
+
+    @DisplayName("탈퇴하지 않은 호스트가 없으면 호스트 전원 알림은 만들어지지 않는다")
+    @Test
+    void createForAllActiveHostsWithoutActiveHost() {
+        // given
+        saveWithdrawnHost();
+
+        // when
+        int created = notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+
+        // then
+        assertAll(
+            () -> assertThat(created).isZero(),
+            () -> assertThat(notificationRowsOfType(NotificationType.NOTICE_PUBLISHED)).isEmpty()
+        );
+    }
+
+    @DisplayName("대상이 없는 호스트 전원 알림은 대상 컬럼을 비워 저장한다")
+    @Test
+    void createForAllActiveHostsWithoutTarget() {
+        // given
+        saveHost();
+
+        // when
+        notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommandWithoutTarget(NOTICE_ID));
+
+        // then
+        Map<String, Object> row = notificationRowsOfType(NotificationType.NOTICE_PUBLISHED).getFirst();
+        assertAll(
+            () -> assertThat(row.get("target_type")).isNull(),
+            () -> assertThat(row.get("target_key")).isNull()
+        );
+    }
+
+    @DisplayName("호스트 전원 알림의 템플릿 변수가 선언과 다르면 아무에게도 만들지 않고 예외를 던진다")
+    @Test
+    void createForAllActiveHostsWithInvalidVariables() {
+        // given
+        saveHost();
+
+        // when & then
+        assertThatThrownBy(() -> notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createInvalidTemplateCommand(NOTICE_ID)))
+            .isInstanceOfSatisfying(BaseException.class, exception ->
+                assertThat(exception.getStatusCode()).isEqualTo(500))
+            .hasMessageContaining("알림 템플릿 변수가 선언과 다릅니다.");
+        assertThat(notificationRowsOfType(NotificationType.NOTICE_PUBLISHED)).isEmpty();
+    }
+
+    @DisplayName("호스트 전원 알림 생성 요청이 null이면 예외를 던진다")
+    @Test
+    void createForAllActiveHostsWithNullCommand() {
+        // when & then
+        assertThatThrownBy(() -> notificationService.createForAllActiveHosts(null))
+            .isInstanceOf(BaseNullPointerException.class)
+            .hasMessageContaining("호스트 전원 알림 생성 요청은 null일 수 없습니다.");
+    }
+
+    @DisplayName("대상 알림 삭제는 같은 종류·대상의 알림만 삭제 시각과 수정 시각을 갱신한다")
+    @Test
+    void deleteAllByTargetDeletesOnlyMatchingNotifications() {
+        // given
+        Host first = saveHost();
+        Host second = saveHost();
+        Host third = saveHost();
+        Notification firstNotice =
+            notificationRepository.save(NotificationFixture.createNoticeNotificationWithHost(first, NOTICE_ID));
+        Notification secondNotice =
+            notificationRepository.save(NotificationFixture.createNoticeNotificationWithHost(second, NOTICE_ID));
+        Notification otherNotice =
+            notificationRepository.save(NotificationFixture.createNoticeNotificationWithHost(first, NOTICE_ID + 1));
+        Notification guestBook = saveNotification(first);
+        Notification alreadyDeleted = NotificationFixture.createNoticeNotificationWithHost(third, NOTICE_ID);
+        alreadyDeleted.delete();
+        notificationRepository.save(alreadyDeleted);
+        entityManager.flush();
+        LocalDateTime previousDeletedAt = LocalDateTime.now().minusDays(1).withNano(0);
+        jdbcTemplate.update("UPDATE notification SET deleted_at = ? WHERE id = ?", previousDeletedAt,
+            alreadyDeleted.getId());
+
+        // when
+        int deleted = notificationService.deleteAllByTarget(
+            NotificationType.NOTICE_PUBLISHED, NotificationTarget.notice(NOTICE_ID));
+
+        // then
+        assertAll(
+            () -> assertThat(deleted).isEqualTo(2),
+            () -> assertThat(deletedAtOf(firstNotice)).isNotNull(),
+            () -> assertThat(deletedAtOf(secondNotice)).isNotNull(),
+            () -> assertThat(updatedAtOf(firstNotice)).isEqualTo(deletedAtOf(firstNotice)),
+            () -> assertThat(deletedAtOf(otherNotice)).isNull(),
+            () -> assertThat(deletedAtOf(guestBook)).isNull(),
+            () -> assertThat(deletedAtOf(alreadyDeleted)).isEqualTo(previousDeletedAt)
+        );
+    }
+
+    @DisplayName("삭제된 대상 알림은 알림함 목록과 미읽음 개수에서 빠진다")
+    @Test
+    void deleteAllByTargetHidesFromInbox() {
+        // given
+        Host host = saveHost();
+        notificationRepository.save(NotificationFixture.createNoticeNotificationWithHost(host, NOTICE_ID));
+        Notification guestBook = saveNotification(host);
+
+        // when
+        notificationService.deleteAllByTarget(NotificationType.NOTICE_PUBLISHED, NotificationTarget.notice(NOTICE_ID));
+
+        // then
+        entityManager.clear();
+        assertAll(
+            () -> assertThat(notificationService.getNotifications(host, PageRequest.of(0, 15)).notifications())
+                .extracting(NotificationResponse::id)
+                .containsExactly(guestBook.getId()),
+            () -> assertThat(notificationService.countUnread(host).unreadCount()).isEqualTo(1)
+        );
+    }
+
+    @DisplayName("대상 알림 삭제를 다시 호출하면 삭제되는 알림이 없다")
+    @Test
+    void deleteAllByTargetIsIdempotent() {
+        // given
+        Host host = saveHost();
+        notificationRepository.save(NotificationFixture.createNoticeNotificationWithHost(host, NOTICE_ID));
+        notificationService.deleteAllByTarget(NotificationType.NOTICE_PUBLISHED, NotificationTarget.notice(NOTICE_ID));
+
+        // when
+        int deleted = notificationService.deleteAllByTarget(
+            NotificationType.NOTICE_PUBLISHED, NotificationTarget.notice(NOTICE_ID));
+
+        // then
+        assertThat(deleted).isZero();
+    }
+
+    @DisplayName("대상 알림 삭제의 종류나 대상이 null이면 예외를 던진다")
+    @Test
+    void deleteAllByTargetWithNullArguments() {
+        // when & then
+        assertAll(
+            () -> assertThatThrownBy(() -> notificationService.deleteAllByTarget(null, NotificationTarget.notice(7L)))
+                .isInstanceOf(BaseNullPointerException.class)
+                .hasMessageContaining("알림 종류는 null일 수 없습니다."),
+            () -> assertThatThrownBy(
+                () -> notificationService.deleteAllByTarget(NotificationType.NOTICE_PUBLISHED, null))
+                .isInstanceOf(BaseNullPointerException.class)
+                .hasMessageContaining("알림 대상은 null일 수 없습니다.")
         );
     }
 }

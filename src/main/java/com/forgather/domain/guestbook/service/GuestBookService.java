@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import com.forgather.domain.guestbook.dto.GuestBookResponse;
 import com.forgather.domain.guestbook.dto.WriteGuestBookCardPhotoRequest;
 import com.forgather.domain.guestbook.dto.WriteGuestBookCardRequest;
 import com.forgather.domain.guestbook.dto.WriteGuestBookCardResponse;
+import com.forgather.domain.guestbook.event.GuestBookCardWrittenEvent;
 import com.forgather.domain.guestbook.exception.GuestbookCardNotReadableException;
 import com.forgather.domain.guestbook.model.GuestBookCard;
 import com.forgather.domain.guestbook.model.GuestBookCardPhoto;
@@ -49,6 +51,7 @@ public class GuestBookService {
     private final GuestBookCardRepository guestBookCardRepository;
     private final GuestBookCardPhotoRepository guestBookCardPhotoRepository;
     private final ContentsStorage contentsStorage;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public WriteGuestBookCardResponse writeCard(String spaceCode, WriteGuestBookCardRequest request) {
@@ -59,6 +62,8 @@ public class GuestBookService {
         GuestBookCardPhotos guestBookCardPhotos = getGuestBookCardPhotos(spaceCode, request, guestBookCard);
         guestBookCardPhotoRepository.saveAll(guestBookCardPhotos.getAll());
 
+        eventPublisher.publishEvent(new GuestBookCardWrittenEvent(
+            space.getId(), space.getCode(), guestBookCard.getId(), guestBookCard.getNickname()));
         return new WriteGuestBookCardResponse(guestBookCard, guestBookCardPhotos.getAll());
     }
 

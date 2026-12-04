@@ -13,6 +13,9 @@ import com.forgather.domain.host.model.Host;
 import com.forgather.domain.notification.dto.NotificationsResponse;
 import com.forgather.domain.notification.dto.UnreadNotificationCountResponse;
 import com.forgather.domain.notification.model.Notification;
+import com.forgather.domain.notification.model.NotificationContent;
+import com.forgather.domain.notification.model.NotificationTarget;
+import com.forgather.domain.notification.model.NotificationType;
 import com.forgather.domain.notification.repository.NotificationRepository;
 import com.forgather.global.exception.BaseNullPointerException;
 import com.forgather.global.exception.ConflictException;
@@ -22,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 알림 생성과 알림함 조회·읽음 처리. 전송(outbox·폴러·FCM)은 후속 이슈에서 다룬다.
+ * 제목·본문은 notification_template의 템플릿을 {@link NotificationRenderer}로 렌더링해 저장한다.
  * <p>
  * 기능 도메인은 이 서비스를 자기 트랜잭션 안에서 직접 호출하지 않는다. 알림 생성·발송은 기능의 성공과 분리해야 하므로,
  * 기능 트랜잭션 안에서 {@link com.forgather.domain.notification.event.NotificationRequestedEvent}를 발행하면 커밋 뒤
@@ -31,8 +35,13 @@ import lombok.RequiredArgsConstructor;
  * 단건 알림 생성은 모두 {@link com.forgather.domain.notification.event.NotificationRequestedEvent}를 발행해 리스너를 거친다.
  * 스케줄러도 같다. 트랜잭션 밖에서 발행하면 fallbackExecution으로 즉시 처리되고, 이벤트마다 새 트랜잭션이 열리며
  * 중복 키 충돌은 건너뛴다. 직접 호출은 리스너와 테스트만 한다.
+ * 수신자를 조회해야 알 수 있으면(방명록 작성) 기능 트랜잭션 안에서 조회하지 않는다. 그 조회의 실패가 기능을 롤백시키기 때문이다.
+ * 기능 도메인이 자기 이벤트를 발행하고, 기능 도메인의 커밋 후 리스너가 수신자를 조회한 뒤 같은 이벤트를 발행한다.
  * 호스트의 알림 설정은 푸시 수신 여부만 뜻하므로 알림 생성 단계에서는 확인하지 않는다. 알림함 알림은 항상 만든다.
- * 호스트 전원 대상의 대량 생성(공지 fan-out)은 이 메서드 대신 {@code INSERT … SELECT}를 쓴다.
+ * 호스트 전원 대상의 대량 생성(공지 fan-out)은 이 메서드 대신
+ * {@link com.forgather.domain.notification.event.NotificationBroadcastRequestedEvent}를 발행하고,
+ * 리스너가 {@link #createForAllActiveHosts(NotificationBroadcastCommand)}로 {@code INSERT … SELECT} 한 문장을 실행한다.
+ * 대상이 삭제돼 알림을 숨길 때는 {@link com.forgather.domain.notification.event.NotificationDeleteRequestedEvent}를 발행한다.
  * <p>
  * 의존 방향은 기능 도메인 → notification → host이며, 이 서비스는 호출자를 모른다.
  */
@@ -42,9 +51,11 @@ import lombok.RequiredArgsConstructor;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final NotificationRenderer notificationRenderer;
 
     /**
      * 종류의 템플릿으로 제목·본문을 렌더링해 알림 한 건을 저장한다. 호출자가 연 트랜잭션에 참여한다.
+     * 템플릿이 없거나 변수가 선언과 다르면 서버 오류를 던진다.
      * dedupeKey가 있으면 같은 키의 알림이 이미 있을 때 {@link ConflictException}을 던진다.
      * <p>
      * 한 트랜잭션에서 여러 알림을 만드는 호출자를 위한 규칙:
@@ -63,12 +74,14 @@ public class NotificationService {
         if (command == null) {
             throw new BaseNullPointerException("알림 생성 요청은 null일 수 없습니다.");
         }
-        Notification notification = Notification.of(
+        NotificationContent content = notificationRenderer.render(command.type(), command.variables());
+        Notification notification = new Notification(
             command.recipient(),
             command.type(),
+            content.title(),
+            content.body(),
             command.target(),
-            command.dedupeKey(),
-            command.templateArgs().toArray()
+            command.dedupeKey()
         );
         if (notification.getDedupeKey() == null) {
             return notificationRepository.save(notification);
@@ -103,6 +116,52 @@ public class NotificationService {
     @Transactional
     public int readAll(Host host) {
         return notificationRepository.readAllByHost(host, LocalDateTime.now());
+    }
+
+    /**
+     * 탈퇴하지 않은 호스트 전원에게 같은 내용의 알림을 {@code INSERT … SELECT} 한 문장으로 만든다.
+     * 템플릿은 한 번만 렌더링하고, 중복 방지 키(prefix + hostId)가 이미 있는 호스트는 건너뛰므로 재실행해도 중복이 생기지 않는다.
+     * 단건 생성 규칙(이벤트 경유)의 예외 경로이며
+     * {@link com.forgather.domain.notification.event.NotificationBroadcastRequestedEventListener}만 호출한다.
+     *
+     * @return 생성한 행 수
+     */
+    @Transactional
+    public int createForAllActiveHosts(NotificationBroadcastCommand command) {
+        if (command == null) {
+            throw new BaseNullPointerException("호스트 전원 알림 생성 요청은 null일 수 없습니다.");
+        }
+        NotificationContent content = notificationRenderer.render(command.type(), command.variables());
+        Notification.validateContent(content.title(), content.body());
+        NotificationTarget target = command.target();
+        return notificationRepository.insertForAllActiveHosts(
+            command.type().name(),
+            content.title(),
+            content.body(),
+            target == null ? null : target.type().name(),
+            target == null ? null : target.key(),
+            command.dedupeKeyPrefix(),
+            LocalDateTime.now()
+        );
+    }
+
+    /**
+     * 같은 종류·대상을 가리키는 알림을 모두 soft delete해 알림함에서 제외한다. 멱등이다.
+     * {@link com.forgather.domain.notification.event.NotificationDeleteRequestedEventListener}만 호출한다.
+     * 벌크 UPDATE 한 문장만 실행하고 같은 트랜잭션에서 알림을 다시 읽지 않는다.
+     *
+     * @return 삭제한 행 수
+     */
+    @Transactional
+    public int deleteAllByTarget(NotificationType type, NotificationTarget target) {
+        if (type == null) {
+            throw new BaseNullPointerException("알림 종류는 null일 수 없습니다.");
+        }
+        if (target == null) {
+            throw new BaseNullPointerException("알림 대상은 null일 수 없습니다.");
+        }
+        return notificationRepository.softDeleteAllByTypeAndTarget(type, target.type(), target.key(),
+            LocalDateTime.now());
     }
 
     private Notification saveWithDedupeKey(Notification notification) {

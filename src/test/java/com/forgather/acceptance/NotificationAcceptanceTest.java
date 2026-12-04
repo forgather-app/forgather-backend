@@ -116,8 +116,8 @@ class NotificationAcceptanceTest extends AcceptanceTest {
             () -> assertThat(result.getMap("data.notifications[0]").keySet()).containsExactlyInAnyOrder(
                 "id", "type", "title", "body", "targetType", "targetKey", "readAt", "createdAt"),
             () -> assertThat(result.getLong("data.notifications[0].id")).isEqualTo(notification.getId()),
-            () -> assertThat(result.getString("data.notifications[0].type")).isEqualTo("PLACEHOLDER"),
-            () -> assertThat(result.getString("data.notifications[0].targetType")).isEqualTo("SPACE"),
+            () -> assertThat(result.getString("data.notifications[0].type")).isEqualTo("GUEST_BOOK_CARD_WRITTEN"),
+            () -> assertThat(result.getString("data.notifications[0].targetType")).isEqualTo("GUEST_BOOK"),
             () -> assertThat(result.getString("data.notifications[0].targetKey"))
                 .isEqualTo(NotificationFixture.SPACE_CODE),
             () -> assertThat(result.getString("data.notifications[0].readAt")).isNull(),

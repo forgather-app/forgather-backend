@@ -95,6 +95,9 @@ public class Notification extends SoftDeleteEntity {
     @Column(name = "sent_at")
     private LocalDateTime sentAt;
 
+    /**
+     * 제목·본문은 템플릿을 렌더링한 문자열을 받는다. 렌더링은 NotificationRenderer가 맡는다.
+     */
     public Notification(
         Host host,
         NotificationType type,
@@ -103,9 +106,9 @@ public class Notification extends SoftDeleteEntity {
         NotificationTarget target,
         String dedupeKey
     ) {
-        validateRequiredFields(host, type, title, body);
-        validateTitle(title);
-        validateBody(body);
+        validateHost(host);
+        validateType(type);
+        validateContent(title, body);
         validateDedupeKey(dedupeKey);
         this.host = host;
         this.type = type;
@@ -119,26 +122,14 @@ public class Notification extends SoftDeleteEntity {
     }
 
     /**
-     * 종류의 템플릿으로 제목·본문을 렌더링해 생성한다.
+     * 제목·본문을 알림 저장 규칙(공백 금지, 표시 글자 수 상한)으로 검증한다.
+     * 엔티티를 만들지 않고 여러 행을 한 번에 저장하는 경로(호스트 전원 알림)도 같은 규칙을 쓰기 위해 공개한다.
+     * 제목·본문은 서버가 템플릿으로 만드는 값이라 검증 실패는 서버 오류로 분류한다.
+     * 사용자가 자유 문구를 입력하는 경로가 생기면 그 경로에서 400으로 바꾼다.
      */
-    public static Notification of(
-        Host host,
-        NotificationType type,
-        NotificationTarget target,
-        String dedupeKey,
-        Object... templateArgs
-    ) {
-        // 렌더링 전에 먼저 검증해, host가 null인 경우 템플릿 오류가 아니라 실제 원인이 보고되게 한다.
-        validateHost(host);
-        validateType(type);
-        return new Notification(
-            host,
-            type,
-            type.renderTitle(templateArgs),
-            type.renderBody(templateArgs),
-            target,
-            dedupeKey
-        );
+    public static void validateContent(String title, String body) {
+        validateTitle(title);
+        validateBody(body);
     }
 
     private static void validateHost(Host host) {
@@ -153,22 +144,10 @@ public class Notification extends SoftDeleteEntity {
         }
     }
 
-    private void validateRequiredFields(Host host, NotificationType type, String title, String body) {
-        validateHost(host);
-        validateType(type);
+    private static void validateTitle(String title) {
         if (title == null) {
             throw new BaseNullPointerException("알림 제목은 null일 수 없습니다.");
         }
-        if (body == null) {
-            throw new BaseNullPointerException("알림 본문은 null일 수 없습니다.");
-        }
-    }
-
-    /**
-     * 제목·본문·중복 방지 키는 서버가 템플릿과 스케줄러로 만드는 값이라 검증 실패는 서버 오류로 분류한다.
-     * 사용자가 자유 문구를 입력하는 경로가 생기면 그 경로에서 400으로 바꾼다.
-     */
-    private void validateTitle(String title) {
         if (title.isBlank()) {
             throw new BaseException("알림 제목은 공백만 입력할 수 없습니다.", HttpStatus.INTERNAL_SERVER_ERROR);
         }
@@ -179,7 +158,10 @@ public class Notification extends SoftDeleteEntity {
         }
     }
 
-    private void validateBody(String body) {
+    private static void validateBody(String body) {
+        if (body == null) {
+            throw new BaseNullPointerException("알림 본문은 null일 수 없습니다.");
+        }
         if (body.isBlank()) {
             throw new BaseException("알림 본문은 공백만 입력할 수 없습니다.", HttpStatus.INTERNAL_SERVER_ERROR);
         }

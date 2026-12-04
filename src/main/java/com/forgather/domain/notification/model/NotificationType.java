@@ -1,64 +1,43 @@
 package com.forgather.domain.notification.model;
 
 import java.util.Arrays;
-import java.util.IllegalFormatException;
-import java.util.Objects;
-
-import org.springframework.http.HttpStatus;
-
-import com.forgather.global.exception.BaseException;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
- * 알림 종류와 문구 템플릿.
- * 새 종류 추가 시 DDL 변경은 필요 없다 (notification.type은 VARCHAR(50)이므로 상수 이름은 50자 이내).
- * 템플릿은 {@link String#formatted(Object...)} 형식이고, 생성 시점에 렌더링한 문자열을 저장한다.
- * 제목과 본문이 같은 인자 배열을 나눠 쓰므로 남는 인자는 허용한다.
+ * 알림 종류와 템플릿 변수 선언.
+ * 문구 템플릿은 notification_template 테이블(V47 시드)에 있고, NotificationRenderer가 생성 시점에 읽어 렌더링한다.
+ * 변수 이름은 템플릿의 {변수} 자리표시자와 호출자가 넘기는 변수 Map의 키가 공유하는 계약이다.
+ * <p>
+ * 새 종류를 추가하려면 상수와 함께 notification_template 시드 마이그레이션을 추가한다.
+ * notification.type은 VARCHAR(50)이므로 상수 이름은 50자 이내로 둔다.
  */
 public enum NotificationType {
 
     /**
-     * 공통 알림 도메인 구축 단계에서 엔티티·서비스 테스트를 위해 둔 임시 상수다. 실제 알림 종류가 아니다.
-     * enum은 상수가 하나도 없으면 {@link Notification}을 만들 수 없어 공통 코드를 검증할 수 없기 때문에 둔다.
+     * 방문객이 방명록 카드를 남겼을 때 스페이스 호스트에게 보낸다. 대상은 방명록(스페이스 코드)이며 중복 방지 키는 없다.
+     * 카드 메시지는 알림에 담지 않는다. 카드가 삭제·숨김 처리돼도 알림은 남으므로 내용을 복사해 두지 않는다.
      */
-    // TODO #224 첫 알림 기능(읽지 않은 방명록 다이제스트) 구현 시 이 상수를 삭제하고 실제 종류로 교체한다.
-    PLACEHOLDER("임시 알림", "임시 알림 본문 %d"),
+    GUEST_BOOK_CARD_WRITTEN("nickname"),
+
+    /**
+     * 운영자가 고른 공지를 탈퇴하지 않은 호스트 전원에게 알린다. 공지 등록만으로는 보내지 않는다.
+     * 대상은 공지(공지 id)이고, 중복 방지 키 NOTICE:{noticeId}:{hostId}로 같은 공지를 두 번 만들지 않는다.
+     */
+    NOTICE_PUBLISHED("noticeTitle"),
     ;
 
-    private final String titleTemplate;
-    private final String bodyTemplate;
+    private final Set<String> variables;
 
-    NotificationType(String titleTemplate, String bodyTemplate) {
-        this.titleTemplate = titleTemplate;
-        this.bodyTemplate = bodyTemplate;
-    }
-
-    public String renderTitle(Object... args) {
-        return render(titleTemplate, args);
-    }
-
-    public String renderBody(Object... args) {
-        return render(bodyTemplate, args);
+    NotificationType(String... variables) {
+        this.variables = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(variables)));
     }
 
     /**
-     * 템플릿 인자 불일치는 호출 코드의 버그이므로 서버 오류로 분류한다.
-     * null 인자는 String.formatted가 "null" 문자열로 조용히 렌더링하므로 먼저 걸러낸다.
+     * 템플릿에 쓸 수 있는 변수 이름. 선언 순서를 유지하며 수정할 수 없다.
      */
-    private String render(String template, Object... args) {
-        if (args == null || Arrays.stream(args).anyMatch(Objects::isNull)) {
-            throw new BaseException(
-                "알림 템플릿 인자는 null일 수 없습니다. type: " + name(),
-                HttpStatus.INTERNAL_SERVER_ERROR
-            );
-        }
-        try {
-            return template.formatted(args);
-        } catch (IllegalFormatException e) {
-            throw new BaseException(
-                "알림 템플릿 인자가 올바르지 않습니다. type: %s, args: %s".formatted(name(), Arrays.toString(args)),
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                e
-            );
-        }
+    public Set<String> variables() {
+        return variables;
     }
 }
