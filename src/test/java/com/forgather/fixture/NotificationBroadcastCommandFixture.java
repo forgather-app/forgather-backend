@@ -1,29 +1,29 @@
 package com.forgather.fixture;
 
-import java.util.Map;
-
 import com.forgather.domain.notification.model.NotificationTarget;
 import com.forgather.domain.notification.model.NotificationType;
 import com.forgather.domain.notification.service.NotificationBroadcastCommand;
 
 public class NotificationBroadcastCommandFixture {
 
-    public static final String NOTICE_TITLE = "11월 정기 점검 안내";
+    public static final String NOTIFICATION_TITLE = "11월 정기 점검 안내";
+    public static final String NOTIFICATION_BODY = "새벽 2시부터 4시까지 서비스를 이용할 수 없어요.";
 
     public static String noticeDedupeKeyPrefix(Long noticeId) {
         return "NOTICE:%d:".formatted(noticeId);
     }
 
     public static NotificationBroadcastCommand createNoticeCommand(Long noticeId) {
-        return createNoticeCommand(noticeId, NOTICE_TITLE);
+        return createNoticeCommand(noticeId, NOTIFICATION_TITLE, NOTIFICATION_BODY);
     }
 
-    public static NotificationBroadcastCommand createNoticeCommand(Long noticeId, String noticeTitle) {
+    public static NotificationBroadcastCommand createNoticeCommand(Long noticeId, String title, String body) {
         return new NotificationBroadcastCommand(
             NotificationType.NOTICE_PUBLISHED,
             NotificationTarget.notice(noticeId),
             noticeDedupeKeyPrefix(noticeId),
-            Map.of("noticeTitle", noticeTitle)
+            title,
+            body
         );
     }
 
@@ -32,19 +32,8 @@ public class NotificationBroadcastCommandFixture {
             NotificationType.NOTICE_PUBLISHED,
             null,
             noticeDedupeKeyPrefix(noticeId),
-            Map.of("noticeTitle", NOTICE_TITLE)
-        );
-    }
-
-    /**
-     * 변수를 비워, 알림 생성이 렌더링 단계에서 실패하게 만든다.
-     */
-    public static NotificationBroadcastCommand createInvalidTemplateCommand(Long noticeId) {
-        return new NotificationBroadcastCommand(
-            NotificationType.NOTICE_PUBLISHED,
-            NotificationTarget.notice(noticeId),
-            noticeDedupeKeyPrefix(noticeId),
-            Map.of()
+            NOTIFICATION_TITLE,
+            NOTIFICATION_BODY
         );
     }
 }

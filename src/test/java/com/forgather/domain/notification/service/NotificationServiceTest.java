@@ -514,7 +514,7 @@ class NotificationServiceTest extends TestOnContainer {
         );
     }
 
-    @DisplayName("호스트 전원 알림은 탈퇴하지 않은 호스트마다 한 건씩 DB 템플릿으로 렌더링한 내용으로 만들어진다")
+    @DisplayName("호스트 전원 알림은 탈퇴하지 않은 호스트마다 한 건씩 요청에 담긴 제목·본문 그대로 만들어진다")
     @Test
     void createForAllActiveHosts() {
         // given
@@ -533,8 +533,8 @@ class NotificationServiceTest extends TestOnContainer {
             () -> assertThat(rows).extracting(row -> ((Number)row.get("host_id")).longValue())
                 .containsExactly(first.getId(), second.getId(), third.getId()),
             () -> assertThat(rows).allSatisfy(row -> assertAll(
-                () -> assertThat(row.get("title")).isEqualTo("공지가 도착했어요."),
-                () -> assertThat(row.get("body")).isEqualTo(NotificationBroadcastCommandFixture.NOTICE_TITLE),
+                () -> assertThat(row.get("title")).isEqualTo(NotificationBroadcastCommandFixture.NOTIFICATION_TITLE),
+                () -> assertThat(row.get("body")).isEqualTo(NotificationBroadcastCommandFixture.NOTIFICATION_BODY),
                 () -> assertThat(row.get("target_type")).isEqualTo("NOTICE"),
                 () -> assertThat(row.get("target_key")).isEqualTo(String.valueOf(NOTICE_ID)),
                 () -> assertThat(row.get("dedupe_key")).isEqualTo("NOTICE:7:" + row.get("host_id")),
@@ -641,18 +641,18 @@ class NotificationServiceTest extends TestOnContainer {
         );
     }
 
-    @DisplayName("호스트 전원 알림의 템플릿 변수가 선언과 다르면 아무에게도 만들지 않고 예외를 던진다")
+    @DisplayName("호스트 전원 알림의 제목이 공백만이면 아무에게도 만들지 않고 예외를 던진다")
     @Test
-    void createForAllActiveHostsWithInvalidVariables() {
+    void createForAllActiveHostsWithBlankTitle() {
         // given
         saveHost();
 
         // when & then
         assertThatThrownBy(() -> notificationService.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createInvalidTemplateCommand(NOTICE_ID)))
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID, "   ", "본문")))
             .isInstanceOfSatisfying(BaseException.class, exception ->
                 assertThat(exception.getStatusCode()).isEqualTo(500))
-            .hasMessageContaining("알림 템플릿 변수가 선언과 다릅니다.");
+            .hasMessageContaining("알림 제목은 공백만 입력할 수 없습니다.");
         assertThat(notificationRowsOfType(NotificationType.NOTICE_PUBLISHED)).isEmpty();
     }
 

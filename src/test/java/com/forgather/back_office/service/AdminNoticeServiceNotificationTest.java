@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.forgather.back_office.dto.AdminNoticeDetailResponse;
 import com.forgather.back_office.dto.AdminNoticeNotificationResponse;
 import com.forgather.back_office.dto.RegisterNoticeRequest;
+import com.forgather.back_office.dto.SendNoticeNotificationRequest;
 import com.forgather.back_office.dto.UpdateNoticeRequest;
 import com.forgather.container.TestOnContainer;
 import com.forgather.domain.host.model.Host;
@@ -44,6 +45,8 @@ import com.forgather.global.exception.NotFoundException;
 class AdminNoticeServiceNotificationTest extends TestOnContainer {
 
     private static final String NOTICE_TITLE = "11월 정기 점검 안내";
+    private static final SendNoticeNotificationRequest NOTIFICATION_REQUEST =
+        new SendNoticeNotificationRequest("점검 안내", "새벽 2시부터 4시까지 서비스를 이용할 수 없어요.");
     private static final LocalDateTime PREVIOUS_SENT_AT = LocalDateTime.of(2026, 1, 1, 0, 0);
 
     @Autowired
@@ -92,6 +95,16 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
             + "AND target_key = ? ORDER BY host_id", Long.class, String.valueOf(noticeId));
     }
 
+    private List<String> notificationTitles(Long noticeId) {
+        return jdbcTemplate.queryForList("SELECT title FROM notification WHERE type = 'NOTICE_PUBLISHED' "
+            + "AND target_key = ? ORDER BY host_id", String.class, String.valueOf(noticeId));
+    }
+
+    private List<String> notificationBodies(Long noticeId) {
+        return jdbcTemplate.queryForList("SELECT body FROM notification WHERE type = 'NOTICE_PUBLISHED' "
+            + "AND target_key = ? ORDER BY host_id", String.class, String.valueOf(noticeId));
+    }
+
     private LocalDateTime persistedNotificationSentAt(Long noticeId) {
         return jdbcTemplate.queryForObject("SELECT notification_sent_at FROM notice WHERE id = ?",
             LocalDateTime.class, noticeId);
@@ -105,7 +118,7 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         jdbcTemplate.update("UPDATE notice SET notification_sent_at = ? WHERE id = ?", sentAt, noticeId);
     }
 
-    @DisplayName("공지 알림을 보내면 탈퇴하지 않은 호스트에게 한 건씩 만들고 생성 건수와 발송 시각을 돌려준다")
+    @DisplayName("공지 알림을 보내면 탈퇴하지 않은 호스트에게 관리자가 쓴 제목·본문으로 한 건씩 만들고 생성 건수와 발송 시각을 돌려준다")
     @Test
     void sendNotificationToAllActiveHosts() {
         // given
@@ -115,7 +128,8 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         AdminNoticeDetailResponse notice = createNotice(NOTICE_TITLE);
 
         // when
-        AdminNoticeNotificationResponse response = adminNoticeService.sendNotification(notice.id());
+        AdminNoticeNotificationResponse response =
+            adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
 
         // then
         assertAll(
@@ -123,27 +137,34 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
             () -> assertThat(response.createdCount()).isEqualTo(2),
             () -> assertThat(response.notificationSentAt()).isNotNull(),
             () -> assertThat(notifiedHostIds(notice.id())).containsExactly(first.getId(), second.getId()),
+            () -> assertThat(notificationTitles(notice.id())).containsOnly(NOTIFICATION_REQUEST.title()),
+            () -> assertThat(notificationBodies(notice.id())).containsOnly(NOTIFICATION_REQUEST.body()),
             () -> assertThat(persistedNotificationSentAt(notice.id())).isNotNull()
         );
     }
 
-    @DisplayName("같은 공지 알림을 다시 보내면 이미 받은 호스트는 건너뛰고 그 사이 가입한 호스트에게만 만들며 발송 시각을 갱신한다")
+    @DisplayName("같은 공지 알림을 다시 보내면 이미 받은 호스트는 건너뛰고 그 사이 가입한 호스트에게만 새 문구로 만들며 발송 시각을 갱신한다")
     @Test
     void resendNotificationOnlyToHostsJoinedLater() {
         // given
         Host existing = saveHost();
         AdminNoticeDetailResponse notice = createNotice(NOTICE_TITLE);
-        adminNoticeService.sendNotification(notice.id());
+        adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
         overwriteNotificationSentAt(notice.id(), PREVIOUS_SENT_AT);
         Host joinedLater = saveHost();
+        SendNoticeNotificationRequest rewritten = new SendNoticeNotificationRequest("점검 시간 변경", "새벽 3시부터 5시까지예요.");
 
         // when
-        AdminNoticeNotificationResponse response = adminNoticeService.sendNotification(notice.id());
+        AdminNoticeNotificationResponse response = adminNoticeService.sendNotification(notice.id(), rewritten);
 
         // then
         assertAll(
             () -> assertThat(response.createdCount()).isEqualTo(1),
             () -> assertThat(notifiedHostIds(notice.id())).containsExactly(existing.getId(), joinedLater.getId()),
+            () -> assertThat(notificationTitles(notice.id()))
+                .containsExactly(NOTIFICATION_REQUEST.title(), rewritten.title()),
+            () -> assertThat(notificationBodies(notice.id()))
+                .containsExactly(NOTIFICATION_REQUEST.body(), rewritten.body()),
             () -> assertThat(persistedNotificationSentAt(notice.id())).isAfter(PREVIOUS_SENT_AT),
             () -> assertThat(response.notificationSentAt()).isEqualTo(persistedNotificationSentAt(notice.id()))
         );
@@ -155,11 +176,12 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         // given
         saveHost();
         AdminNoticeDetailResponse notice = createNotice(NOTICE_TITLE);
-        adminNoticeService.sendNotification(notice.id());
+        adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
         overwriteNotificationSentAt(notice.id(), PREVIOUS_SENT_AT);
 
         // when
-        AdminNoticeNotificationResponse response = adminNoticeService.sendNotification(notice.id());
+        AdminNoticeNotificationResponse response =
+            adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
 
         // then
         assertAll(
@@ -178,7 +200,8 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         AdminNoticeDetailResponse notice = createNotice(NOTICE_TITLE);
 
         // when
-        AdminNoticeNotificationResponse response = adminNoticeService.sendNotification(notice.id());
+        AdminNoticeNotificationResponse response =
+            adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
 
         // then
         assertAll(
@@ -198,7 +221,7 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         Long missingNoticeId = notice.id() + 100;
 
         // when & then
-        assertThatThrownBy(() -> adminNoticeService.sendNotification(missingNoticeId))
+        assertThatThrownBy(() -> adminNoticeService.sendNotification(missingNoticeId, NOTIFICATION_REQUEST))
             .isInstanceOf(NotFoundException.class);
         assertThat(count("SELECT COUNT(*) FROM notification")).isZero();
     }
@@ -212,7 +235,7 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         adminNoticeService.delete(notice.id());
 
         // when & then
-        assertThatThrownBy(() -> adminNoticeService.sendNotification(notice.id()))
+        assertThatThrownBy(() -> adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST))
             .isInstanceOf(NotFoundException.class);
         assertAll(
             () -> assertThat(count("SELECT COUNT(*) FROM notification")).isZero(),
@@ -269,7 +292,7 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
             futures.add(executor.submit(() -> {
                 ready.countDown();
                 start.await();
-                return adminNoticeService.sendNotification(noticeId);
+                return adminNoticeService.sendNotification(noticeId, NOTIFICATION_REQUEST);
             }));
         }
         ready.await();
@@ -290,7 +313,7 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
 
         // when
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            adminNoticeService.sendNotification(notice.id());
+            adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
             status.setRollbackOnly();
         });
 
@@ -299,6 +322,75 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
             () -> assertThat(countNoticeNotifications(notice.id())).isZero(),
             () -> assertThat(persistedNotificationSentAt(notice.id())).isNull()
         );
+    }
+
+    /**
+     * 발송이 공지 행을 잠근 채 커밋을 기다리는 동안 다른 요청이 같은 공지를 수정한다.
+     * 수정이 잠금 없이 읽으면 커밋 전의 빈 발송 시각을 읽고, 발송이 커밋된 뒤 모든 열을 UPDATE하며 그 값을 지운다.
+     */
+    @DisplayName("공지를 보내는 중에 같은 공지를 수정해도 수정은 발송이 끝난 뒤 실행되어 발송 시각을 지우지 않는다")
+    @Test
+    void keepNotificationSentAtWhenNoticeUpdatedDuringSend() throws Exception {
+        // given
+        saveHost();
+        AdminNoticeDetailResponse notice = createNotice(NOTICE_TITLE);
+        String updatedTitle = "12월 정기 점검 안내";
+        CountDownLatch sent = new CountDownLatch(1);
+        CountDownLatch commit = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        // when
+        try {
+            Future<?> sending = executor.submit(() -> new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> {
+                    adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
+                    sent.countDown();
+                    awaitWithoutInterruption(commit);
+                }));
+            assertThat(sent.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> updating = executor.submit(() ->
+                adminNoticeService.update(notice.id(), new UpdateNoticeRequest(updatedTitle, null)));
+            awaitQueryOnNoticeFromOtherConnection();
+            commit.countDown();
+            sending.get(30, TimeUnit.SECONDS);
+            updating.get(30, TimeUnit.SECONDS);
+        } finally {
+            commit.countDown();
+            executor.shutdownNow();
+        }
+
+        // then
+        assertAll(
+            () -> assertThat(persistedNotificationSentAt(notice.id())).isNotNull(),
+            () -> assertThat(jdbcTemplate.queryForObject("SELECT title FROM notice WHERE id = ?", String.class,
+                notice.id())).isEqualTo(updatedTitle)
+        );
+    }
+
+    private static void awaitWithoutInterruption(CountDownLatch latch) {
+        try {
+            if (!latch.await(30, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("커밋 신호를 받지 못했습니다.");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * 다른 연결이 공지 행을 읽거나 고치는 문장을 실행하기 시작할 때까지 기다린다.
+     * 잠금 대기 목록(INNODB_TRX)은 PROCESS 권한이 필요하므로, 같은 계정의 연결이 보이는 PROCESSLIST로 확인한다.
+     */
+    private void awaitQueryOnNoticeFromOtherConnection() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (count("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() "
+            + "AND COMMAND = 'Query' AND (INFO LIKE '%from notice%' OR INFO LIKE '%update notice%')") == 0) {
+            if (System.nanoTime() > deadline) {
+                throw new IllegalStateException("공지를 수정하는 요청이 실행되지 않았습니다.");
+            }
+            Thread.sleep(20);
+        }
     }
 
     @DisplayName("공지를 등록해도 호스트에게 알림이 생성되지 않는다")
@@ -324,7 +416,7 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         // given
         saveHost();
         AdminNoticeDetailResponse notice = createNotice(NOTICE_TITLE);
-        adminNoticeService.sendNotification(notice.id());
+        adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
 
         // when
         adminNoticeService.update(notice.id(), new UpdateNoticeRequest("12월 정기 점검 안내", null));
@@ -341,8 +433,8 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         saveHost();
         AdminNoticeDetailResponse deletedNotice = createNotice(NOTICE_TITLE);
         AdminNoticeDetailResponse keptNotice = createNotice("12월 정기 점검 안내");
-        adminNoticeService.sendNotification(deletedNotice.id());
-        adminNoticeService.sendNotification(keptNotice.id());
+        adminNoticeService.sendNotification(deletedNotice.id(), NOTIFICATION_REQUEST);
+        adminNoticeService.sendNotification(keptNotice.id(), NOTIFICATION_REQUEST);
 
         // when
         adminNoticeService.delete(deletedNotice.id());
@@ -361,7 +453,7 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         // given
         saveHost();
         AdminNoticeDetailResponse notice = createNotice(NOTICE_TITLE);
-        adminNoticeService.sendNotification(notice.id());
+        adminNoticeService.sendNotification(notice.id(), NOTIFICATION_REQUEST);
         Long missingNoticeId = notice.id() + 100;
 
         // when & then

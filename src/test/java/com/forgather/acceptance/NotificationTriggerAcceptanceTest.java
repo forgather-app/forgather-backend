@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -106,9 +107,11 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
             .getLong("id");
     }
 
-    private void sendNoticeNotification(long noticeId) {
+    private void sendNoticeNotification(long noticeId, String title, String body) {
         RestAssuredMockMvc.given()
             .postProcessors(withCookie(SESSION_COOKIE_NAME, adminSessionId))
+            .contentType(ContentType.JSON)
+            .body(Map.of("title", title, "body", body))
             .when()
             .post("/admin/notices/{id}/notifications", noticeId)
             .then()
@@ -187,22 +190,23 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
         );
     }
 
-    @DisplayName("운영자가 공지 알림을 보내면 모든 호스트의 알림함에 공지 알림이 쌓인다")
+    @DisplayName("운영자가 공지 알림을 보내면 모든 호스트의 알림함에 운영자가 쓴 제목·본문의 공지 알림이 쌓인다")
     @Test
     void noticePublishedNotification() {
         // given
         long noticeId = registerNotice("11월 정기 점검 안내");
 
         // when
-        sendNoticeNotification(noticeId);
+        sendNoticeNotification(noticeId, "점검 안내", "새벽 2시부터 4시까지 서비스를 이용할 수 없어요.");
 
         // then
         JsonPath hostNotifications = getNotifications(hostAccessToken);
         JsonPath otherHostNotifications = getNotifications(otherHostAccessToken);
         assertAll(
             () -> assertThat(hostNotifications.getString("data.notifications[0].type")).isEqualTo("NOTICE_PUBLISHED"),
-            () -> assertThat(hostNotifications.getString("data.notifications[0].title")).isEqualTo("공지가 도착했어요."),
-            () -> assertThat(hostNotifications.getString("data.notifications[0].body")).isEqualTo("11월 정기 점검 안내"),
+            () -> assertThat(hostNotifications.getString("data.notifications[0].title")).isEqualTo("점검 안내"),
+            () -> assertThat(hostNotifications.getString("data.notifications[0].body"))
+                .isEqualTo("새벽 2시부터 4시까지 서비스를 이용할 수 없어요."),
             () -> assertThat(hostNotifications.getString("data.notifications[0].targetType")).isEqualTo("NOTICE"),
             () -> assertThat(hostNotifications.getString("data.notifications[0].targetKey"))
                 .isEqualTo(String.valueOf(noticeId)),
@@ -218,7 +222,7 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
         // given
         writeGuestBookCard("레오", "전시 잘 봤어요");
         long noticeId = registerNotice("11월 정기 점검 안내");
-        sendNoticeNotification(noticeId);
+        sendNoticeNotification(noticeId, "점검 안내", "본문");
 
         // when
         deleteNotice(noticeId);
