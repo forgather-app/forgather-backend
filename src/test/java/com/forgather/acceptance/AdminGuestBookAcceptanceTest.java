@@ -3,10 +3,9 @@ package com.forgather.acceptance;
 import static com.forgather.back_office.auth.session.SessionConstants.SESSION_COOKIE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
 
 import java.util.List;
 
@@ -15,10 +14,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.RequestBuilder;
 
 import com.forgather.back_office.auth.session.SessionManager;
 import com.forgather.back_office.model.AdminUser;
@@ -34,7 +33,8 @@ import com.forgather.fake.FakeContentStorage;
 import com.forgather.fixture.AdminUserFixture;
 import com.forgather.fixture.SpaceFixture;
 
-import jakarta.servlet.http.Cookie;
+import io.restassured.module.mockmvc.RestAssuredMockMvc;
+import io.restassured.module.mockmvc.specification.MockMvcRequestSpecification;
 
 @AutoConfigureMockMvc
 class AdminGuestBookAcceptanceTest extends AcceptanceTest {
@@ -63,7 +63,7 @@ class AdminGuestBookAcceptanceTest extends AcceptanceTest {
     @TestBean(methodName = "fakeStorage")
     private ContentsStorage contentsStorage;
 
-    private Cookie sessionCookie;
+    private String sessionId;
 
     static ContentsStorage fakeStorage() {
         return new FakeContentStorage();
@@ -72,13 +72,13 @@ class AdminGuestBookAcceptanceTest extends AcceptanceTest {
     @BeforeEach
     void createAdminSession() {
         AdminUser admin = adminUserRepository.save(AdminUserFixture.createAdminUser("어드민"));
-        String sessionId = sessionManager.createSession(admin.getId(), admin.getUsername()).getSessionId().getValue();
-        sessionCookie = new Cookie(SESSION_COOKIE_NAME, sessionId);
+        sessionId = sessionManager.createSession(admin.getId(), admin.getUsername()).getSessionId().getValue();
+        RestAssuredMockMvc.mockMvc(mockMvc);
     }
 
     @DisplayName("삭제되지 않은 공개 및 비공개 스페이스 방명록을 최신순으로 조회하고 스페이스별로 필터링한다")
     @Test
-    void getGuestBooks() throws Exception {
+    void getGuestBooks() {
         // given
         Space publicSpace = spaceRepository.save(SpaceFixture.createSpace());
         Space privateSpace = spaceRepository.save(SpaceFixture.createPrivateSpace());
@@ -94,33 +94,50 @@ class AdminGuestBookAcceptanceTest extends AcceptanceTest {
         savePhotos(higherId);
 
         // when & then
-        mockMvc.perform(adminGet("/admin/guestbooks?size=1"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalCount").value(3))
-            .andExpect(jsonPath("$.currentPage").value(1))
-            .andExpect(jsonPath("$.guestBooks[0].id").value(higherId.getId().intValue()))
-            .andExpect(jsonPath("$.guestBooks[0].spaceCode").value(privateSpace.getCode()))
-            .andExpect(jsonPath("$.guestBooks[0].spaceName").value(privateSpace.getName()))
-            .andExpect(jsonPath("$.guestBooks[0].nickname").value("작성자"))
-            .andExpect(jsonPath("$.guestBooks[0].messagePreview").value("비공개 글"))
-            .andExpect(jsonPath("$.guestBooks[0].photoCount").value(1));
-        mockMvc.perform(adminGet("/admin/guestbooks?page=2&size=1"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.guestBooks[0].id").value(lowerId.getId().intValue()));
-        mockMvc.perform(adminGet("/admin/guestbooks?spaceCode=" + publicSpace.getCode()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalCount").value(2))
-            .andExpect(jsonPath("$.guestBooks[0].id").value(lowerId.getId().intValue()))
-            .andExpect(jsonPath("$.guestBooks[1].id").value(older.getId().intValue()));
-        mockMvc.perform(adminGet("/admin/guestbooks?spaceCode=" + publicSpace.getCode().substring(0, 5)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalCount").value(0))
-            .andExpect(jsonPath("$.guestBooks").isEmpty());
+        givenWithSession()
+            .queryParam("size", 1)
+            .when()
+            .get("/admin/guestbooks")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body("totalCount", equalTo(3))
+            .body("currentPage", equalTo(1))
+            .body("guestBooks[0].id", equalTo(higherId.getId().intValue()))
+            .body("guestBooks[0].spaceCode", equalTo(privateSpace.getCode()))
+            .body("guestBooks[0].spaceName", equalTo(privateSpace.getName()))
+            .body("guestBooks[0].nickname", equalTo("작성자"))
+            .body("guestBooks[0].messagePreview", equalTo("비공개 글"))
+            .body("guestBooks[0].photoCount", equalTo(1));
+        givenWithSession()
+            .queryParam("page", 2)
+            .queryParam("size", 1)
+            .when()
+            .get("/admin/guestbooks")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body("guestBooks[0].id", equalTo(lowerId.getId().intValue()));
+        givenWithSession()
+            .queryParam("spaceCode", publicSpace.getCode())
+            .when()
+            .get("/admin/guestbooks")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body("totalCount", equalTo(2))
+            .body("guestBooks[0].id", equalTo(lowerId.getId().intValue()))
+            .body("guestBooks[1].id", equalTo(older.getId().intValue()));
+        givenWithSession()
+            .queryParam("spaceCode", publicSpace.getCode().substring(0, 5))
+            .when()
+            .get("/admin/guestbooks")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body("totalCount", equalTo(0))
+            .body("guestBooks", empty());
     }
 
     @DisplayName("상세는 전체 본문과 현재 사진을 제공하며 호스트 읽음 상태를 바꾸지 않는다")
     @Test
-    void getGuestBookDetail() throws Exception {
+    void getGuestBookDetail() {
         // given
         Space space = spaceRepository.save(SpaceFixture.createPrivateSpace());
         String message = "긴 본문입니다.\n".repeat(20);
@@ -128,26 +145,40 @@ class AdminGuestBookAcceptanceTest extends AcceptanceTest {
         savePhotos(card);
 
         // when & then
-        mockMvc.perform(adminGet("/admin/guestbooks/" + card.getId()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.spaceCode").value(space.getCode()))
-            .andExpect(jsonPath("$.message").value(message))
-            .andExpect(jsonPath("$.photos.length()").value(1))
-            .andExpect(jsonPath("$.photos[0].originalName").value("사진.webp"))
-            .andExpect(jsonPath("$.photos[0].url").value("https://example.test/guestbook/active.webp"));
+        givenWithSession()
+            .when()
+            .get("/admin/guestbooks/{guestBookId}", card.getId())
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body("spaceCode", equalTo(space.getCode()))
+            .body("message", equalTo(message))
+            .body("photos", hasSize(1))
+            .body("photos[0].originalName", equalTo("사진.webp"))
+            .body("photos[0].url", equalTo("https://example.test/guestbook/active.webp"));
         assertThat(guestBookCardRepository.findByIdAndDeletedAtIsNull(card.getId()).orElseThrow().isRead()).isFalse();
     }
 
     @DisplayName("로그인한 관리자에게 방명록 화면과 메뉴를 제공한다")
     @Test
-    void getGuestBookPage() throws Exception {
+    void getGuestBookPage() {
         // when & then
-        mockMvc.perform(adminGet("/view/admin/guestbooks"))
-            .andExpect(status().isOk())
-            .andExpect(content().string(containsString("스페이스 코드")))
-            .andExpect(content().string(containsString("10자리 코드")));
-        mockMvc.perform(get("/view/admin/guestbooks")).andExpect(status().is3xxRedirection());
-        mockMvc.perform(get("/admin/guestbooks")).andExpect(status().isUnauthorized());
+        givenWithSession()
+            .when()
+            .get("/view/admin/guestbooks")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body(containsString("스페이스 코드"))
+            .body(containsString("10자리 코드"));
+        RestAssuredMockMvc.given()
+            .when()
+            .get("/view/admin/guestbooks")
+            .then()
+            .statusCode(HttpStatus.FOUND.value());
+        RestAssuredMockMvc.given()
+            .when()
+            .get("/admin/guestbooks")
+            .then()
+            .statusCode(HttpStatus.UNAUTHORIZED.value());
     }
 
     private GuestBookCard saveCard(Space space, String message) {
@@ -165,7 +196,7 @@ class AdminGuestBookAcceptanceTest extends AcceptanceTest {
         jdbcTemplate.update("UPDATE guest_book_card SET created_at = ? WHERE id = ?", createdAt, card.getId());
     }
 
-    private RequestBuilder adminGet(String path) {
-        return get(path).cookie(sessionCookie);
+    private MockMvcRequestSpecification givenWithSession() {
+        return RestAssuredMockMvc.given().postProcessors(withCookie(SESSION_COOKIE_NAME, sessionId));
     }
 }
