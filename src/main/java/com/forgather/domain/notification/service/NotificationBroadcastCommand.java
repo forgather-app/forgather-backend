@@ -13,7 +13,7 @@ import com.forgather.global.exception.BaseNullPointerException;
 
 /**
  * 탈퇴하지 않은 호스트 전원에게 같은 내용의 알림을 만드는 요청.
- * 기능 도메인이 {@link com.forgather.domain.notification.event.NotificationBroadcastRequestedEvent}에 담아 발행한다.
+ * 호출자가 {@link NotificationService#createForAllActiveHosts(NotificationBroadcastCommand)}에 직접 넘긴다.
  * 수신자를 담지 않고 SQL이 호스트를 고르므로, 재실행 시 중복을 막는 dedupeKeyPrefix가 필수다. 최종 키는 prefix + hostId다.
  *
  * @param type            알림 종류
@@ -34,7 +34,7 @@ public record NotificationBroadcastCommand(
     public static final int MAX_DEDUPE_KEY_PREFIX_LENGTH = 236;
 
     /**
-     * 변수 값의 null은 기능 트랜잭션을 롤백시키지 않도록 렌더링 단계에서 거른다.
+     * 변수 값의 null은 여기서 검사하지 않고 렌더링 단계에서 거른다. 변수 검증 규칙을 템플릿 한 곳에 모으기 위해서다.
      */
     public NotificationBroadcastCommand {
         if (type == null) {
