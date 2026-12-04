@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,12 +22,14 @@ import com.forgather.back_office.repository.AdminUserRepository;
 import com.forgather.domain.guestbook.dto.WriteGuestBookCardRequest;
 import com.forgather.domain.host.model.Host;
 import com.forgather.domain.host.repository.HostRepository;
+import com.forgather.domain.notification.event.NotificationBroadcastRequestedEvent;
 import com.forgather.domain.space.model.Space;
 import com.forgather.domain.space.model.SpaceHost;
 import com.forgather.domain.space.repository.SpaceHostRepository;
 import com.forgather.domain.space.repository.SpaceRepository;
 import com.forgather.fixture.AdminUserFixture;
 import com.forgather.fixture.HostFixture;
+import com.forgather.fixture.NotificationBroadcastCommandFixture;
 import com.forgather.fixture.SpaceFixture;
 import com.forgather.global.auth.util.JwtTokenProvider;
 
@@ -35,7 +38,7 @@ import io.restassured.module.mockmvc.RestAssuredMockMvc;
 import io.restassured.path.json.JsonPath;
 
 /**
- * 방명록 작성·공지 등록 API가 호스트 알림함에 알림을 쌓는 흐름을 검증한다.
+ * 방명록 작성 API가 호스트 알림함에 알림을 쌓는 흐름과, 공지 알림이 등록만으로는 쌓이지 않고 보낸 뒤에만 쌓이는 흐름을 검증한다.
  * 사진 없는 방명록만 작성해 파일 저장소를 호출하지 않는다.
  */
 @DisplayName("인수 테스트: 알림 생성 트리거")
@@ -62,6 +65,9 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     private Space space;
     private String hostAccessToken;
@@ -103,6 +109,15 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
             .extract()
             .jsonPath()
             .getLong("id");
+    }
+
+    /**
+     * 공지 알림 수동 발송 API가 생기기 전까지, 관리자가 고른 공지의 알림을 보낸 상태를 이벤트 발행으로 만든다.
+     * 트랜잭션 밖에서 발행하므로 리스너가 즉시 알림을 만든다.
+     */
+    private void sendNoticeNotification(long noticeId, String noticeTitle) {
+        eventPublisher.publishEvent(new NotificationBroadcastRequestedEvent(
+            NotificationBroadcastCommandFixture.createNoticeCommand(noticeId, noticeTitle)));
     }
 
     private void deleteNotice(long noticeId) {
@@ -162,11 +177,29 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
         );
     }
 
-    @DisplayName("운영자가 공지를 등록하면 모든 호스트의 알림함에 공지 알림이 쌓인다")
+    @DisplayName("운영자가 공지를 등록해도 호스트의 알림함에 공지 알림이 쌓이지 않는다")
+    @Test
+    void noNotificationWhenNoticeRegistered() {
+        // when
+        registerNotice("11월 정기 점검 안내");
+
+        // then
+        assertAll(
+            () -> assertThat(getNotifications(hostAccessToken).getList("data.notifications")).isEmpty(),
+            () -> assertThat(getNotifications(otherHostAccessToken).getList("data.notifications")).isEmpty(),
+            () -> assertThat(getUnreadCount(hostAccessToken)).isZero(),
+            () -> assertThat(getUnreadCount(otherHostAccessToken)).isZero()
+        );
+    }
+
+    @DisplayName("공지 알림을 보내면 모든 호스트의 알림함에 공지 알림이 쌓인다")
     @Test
     void noticePublishedNotification() {
-        // when
+        // given
         long noticeId = registerNotice("11월 정기 점검 안내");
+
+        // when
+        sendNoticeNotification(noticeId, "11월 정기 점검 안내");
 
         // then
         JsonPath hostNotifications = getNotifications(hostAccessToken);
@@ -190,6 +223,7 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
         // given
         writeGuestBookCard("레오", "전시 잘 봤어요");
         long noticeId = registerNotice("11월 정기 점검 안내");
+        sendNoticeNotification(noticeId, "11월 정기 점검 안내");
 
         // when
         deleteNotice(noticeId);

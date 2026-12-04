@@ -22,7 +22,7 @@ public enum NotificationType {
     GUEST_BOOK_CARD_WRITTEN("nickname"),
 
     /**
-     * 운영자가 공지를 등록했을 때 탈퇴하지 않은 호스트 전원에게 보낸다.
+     * 운영자가 고른 공지를 탈퇴하지 않은 호스트 전원에게 알린다. 공지 등록만으로는 보내지 않는다.
      * 대상은 공지(공지 id)이고, 중복 방지 키 NOTICE:{noticeId}:{hostId}로 같은 공지를 두 번 만들지 않는다.
      */
     NOTICE_PUBLISHED("noticeTitle"),

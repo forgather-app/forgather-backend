@@ -23,5 +23,5 @@ CREATE TABLE `notification_template`
 INSERT INTO `notification_template` (`type`, `description`, `title_template`, `body_template`)
 VALUES ('GUEST_BOOK_CARD_WRITTEN', '방문객이 방명록 카드를 남겼을 때 그 스페이스의 호스트에게 보내는 알림',
         '{nickname}님이 방명록을 남겼어요', '방명록에서 확인해 보세요'),
-       ('NOTICE_PUBLISHED', '운영자가 공지를 등록했을 때 탈퇴하지 않은 호스트 전원에게 보내는 알림',
+       ('NOTICE_PUBLISHED', '운영자가 선택한 공지를 탈퇴하지 않은 호스트 전원에게 알릴 때 보내는 알림',
         '공지가 도착했어요.', '{noticeTitle}');

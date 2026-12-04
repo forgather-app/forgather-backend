@@ -1,7 +1,5 @@
 package com.forgather.back_office.service;
 
-import java.util.Map;
-
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -13,11 +11,9 @@ import com.forgather.back_office.dto.RegisterNoticeRequest;
 import com.forgather.back_office.dto.UpdateNoticeRequest;
 import com.forgather.domain.notice.model.Notice;
 import com.forgather.domain.notice.repository.NoticeRepository;
-import com.forgather.domain.notification.event.NotificationBroadcastRequestedEvent;
 import com.forgather.domain.notification.event.NotificationDeleteRequestedEvent;
 import com.forgather.domain.notification.model.NotificationTarget;
 import com.forgather.domain.notification.model.NotificationType;
-import com.forgather.domain.notification.service.NotificationBroadcastCommand;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,20 +25,14 @@ public class AdminNoticeService {
     private final NoticeRepository noticeRepository;
     private final ApplicationEventPublisher eventPublisher;
 
+    /**
+     * 공지를 등록한다. 등록만으로는 알림을 만들지 않는다.
+     * 공지 알림은 관리자가 고른 공지에 대해서만 수동으로 보낸다.
+     */
     @Transactional
     public AdminNoticeDetailResponse create(RegisterNoticeRequest request) {
         Notice notice = noticeRepository.save(request.toEntity());
-        eventPublisher.publishEvent(new NotificationBroadcastRequestedEvent(new NotificationBroadcastCommand(
-            NotificationType.NOTICE_PUBLISHED,
-            NotificationTarget.notice(notice.getId()),
-            noticeDedupeKeyPrefix(notice.getId()),
-            Map.of("noticeTitle", notice.getTitle())
-        )));
         return AdminNoticeDetailResponse.from(notice);
-    }
-
-    private String noticeDedupeKeyPrefix(Long noticeId) {
-        return "NOTICE:%d:".formatted(noticeId);
     }
 
     @Transactional
@@ -56,6 +46,7 @@ public class AdminNoticeService {
 
     /**
      * 공지를 삭제하고, 커밋 뒤 이 공지를 가리키는 알림을 알림함에서 숨기도록 요청한다.
+     * 알림을 보낸 적이 없는 공지라면 숨길 알림이 없어 아무 일도 일어나지 않는다.
      * 공지 수정은 알림을 만들지도 숨기지도 않는다.
      */
     @Transactional
