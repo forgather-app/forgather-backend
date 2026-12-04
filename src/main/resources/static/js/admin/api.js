@@ -479,6 +479,17 @@ const API = {
     },
 
     /**
+     * 관리자가 쓴 제목·본문으로 공지 알림을 탈퇴하지 않은 호스트 전원에게 발송한다. 이미 받은 호스트는 건너뛴다.
+     *
+     * @returns {Promise<object>} {noticeId, createdCount, notificationSentAt}
+     *
+     * 엔드포인트: POST /admin/notices/{noticeId}/notifications
+     */
+    async sendNoticeNotification(noticeId, title, body) {
+        return this.post(`/notices/${encodeURIComponent(noticeId)}/notifications`, {title, body});
+    },
+
+    /**
      * 보안 모니터링 요약 데이터 조회 API
      *
      * @returns {Promise<object>} 보안 요약 응답 (SecuritySummaryResponse)

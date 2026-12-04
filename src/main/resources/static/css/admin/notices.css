@@ -22,6 +22,24 @@
     color: var(--danger-color);
 }
 
+/*
+ * 전역 button:disabled 규칙은 글자를 투명하게 하고 흰색 스피너를 그린다.
+ * 상세 모달은 배경이 흰색이라 스피너가 보이지 않으므로, 글자를 그대로 두고 흐리게만 표시한다.
+ */
+#detailModal button:disabled {
+    color: var(--text-primary) !important;
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#detailModal #deleteNoticeBtn:disabled {
+    color: var(--danger-color) !important;
+}
+
+#detailModal button:disabled::after {
+    content: none;
+}
+
 .notice-title-button {
     display: block;
     width: 100%;
