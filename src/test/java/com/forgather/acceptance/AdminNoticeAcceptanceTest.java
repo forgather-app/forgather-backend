@@ -22,8 +22,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.forgather.back_office.auth.session.SessionManager;
-import com.forgather.back_office.dto.AdminNoticeResponse;
 import com.forgather.back_office.dto.AdminNoticeDetailResponse;
+import com.forgather.back_office.dto.AdminNoticeNotificationResponse;
+import com.forgather.back_office.dto.AdminNoticeResponse;
 import com.forgather.back_office.dto.RegisterNoticeRequest;
 import com.forgather.back_office.model.AdminUser;
 import com.forgather.back_office.repository.AdminUserRepository;
@@ -193,7 +194,8 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
             Arguments.of("GET", "/admin/notices", authentication),
             Arguments.of("GET", "/admin/notices/1", authentication),
             Arguments.of("PUT", "/admin/notices/1", authentication),
-            Arguments.of("DELETE", "/admin/notices/1", authentication)));
+            Arguments.of("DELETE", "/admin/notices/1", authentication),
+            Arguments.of("POST", "/admin/notices/1/notifications", authentication)));
     }
 
     @DisplayName("없는 공지 상세를 요청하면 404를 반환한다")
@@ -230,7 +232,7 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
         // then
         assertAll(
             () -> assertThat(response.extract().jsonPath().getMap("").keySet())
-                .containsExactlyInAnyOrder("id", "title", "body", "createdAt"),
+                .containsExactlyInAnyOrder("id", "title", "body", "createdAt", "notificationSentAt"),
             () -> assertThat(updated.id()).isEqualTo(older.getId()),
             () -> assertThat(updated.title()).isEqualTo(title),
             () -> assertThat(updated.body()).isEqualTo(body),
@@ -369,6 +371,70 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
             givenWithSession().contentType(ContentType.JSON).body(Map.of("title", "새 제목", "body", "새 본문"))
                 .put("/admin/notices/{id}", id).then().statusCode(404);
             givenWithSession().delete("/admin/notices/{id}", id).then().statusCode(404);
+        }
+    }
+
+    @DisplayName("관리자가 공지 알림을 보내면 생성 건수와 발송 시각을 반환하고 목록과 상세에 발송 시각이 표시된다")
+    @Test
+    void sendNoticeNotificationAsAdmin() {
+        // given
+        hostRepository.save(HostFixture.createHost());
+        hostRepository.save(HostFixture.createHost());
+        AdminNoticeDetailResponse created = givenWithSession().contentType(ContentType.JSON)
+            .body(new RegisterNoticeRequest("11월 정기 점검 안내", "본문")).post("/admin/notices")
+            .then().statusCode(201).extract().as(AdminNoticeDetailResponse.class);
+
+        // when
+        AdminNoticeNotificationResponse response = givenWithSession()
+            .post("/admin/notices/{id}/notifications", created.id())
+            .then().statusCode(200).extract().as(AdminNoticeNotificationResponse.class);
+
+        // then
+        AdminNoticeResponse list = givenWithSession().get("/admin/notices")
+            .then().statusCode(200).extract().as(AdminNoticeResponse.class);
+        AdminNoticeDetailResponse detail = givenWithSession().get("/admin/notices/{id}", created.id())
+            .then().statusCode(200).extract().as(AdminNoticeDetailResponse.class);
+        assertAll(
+            () -> assertThat(created.notificationSentAt()).isNull(),
+            () -> assertThat(response.noticeId()).isEqualTo(created.id()),
+            () -> assertThat(response.createdCount()).isEqualTo(2),
+            () -> assertThat(response.notificationSentAt()).isNotNull(),
+            () -> assertThat(list.notices().getFirst().notificationSentAt()).isEqualTo(response.notificationSentAt()),
+            () -> assertThat(detail.notificationSentAt()).isEqualTo(response.notificationSentAt())
+        );
+    }
+
+    @DisplayName("이미 알림을 받은 호스트만 있는 공지 알림을 다시 보내면 생성 건수 0을 반환한다")
+    @Test
+    void resendNoticeNotificationReturnsZeroCreatedCount() {
+        // given
+        hostRepository.save(HostFixture.createHost());
+        Notice notice = noticeRepository.save(new Notice("11월 정기 점검 안내", "본문"));
+        givenWithSession().post("/admin/notices/{id}/notifications", notice.getId()).then().statusCode(200);
+
+        // when
+        AdminNoticeNotificationResponse response = givenWithSession()
+            .post("/admin/notices/{id}/notifications", notice.getId())
+            .then().statusCode(200).extract().as(AdminNoticeNotificationResponse.class);
+
+        // then
+        assertAll(
+            () -> assertThat(response.createdCount()).isZero(),
+            () -> assertThat(response.notificationSentAt()).isNotNull()
+        );
+    }
+
+    @DisplayName("없거나 삭제된 공지의 알림을 보내면 404를 반환한다")
+    @Test
+    void rejectSendingNotificationOfMissingOrDeletedNotice() {
+        // given
+        Notice deleted = noticeRepository.save(new Notice("삭제할 공지", "본문"));
+        deleted.delete();
+        noticeRepository.save(deleted);
+
+        // when & then
+        for (Long id : List.of(999999L, deleted.getId())) {
+            givenWithSession().post("/admin/notices/{id}/notifications", id).then().statusCode(404);
         }
     }
 

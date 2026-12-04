@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -281,6 +282,58 @@ class NotificationServiceTest extends TestOnContainer {
 
         // when & then
         assertThatThrownBy(() -> service.create(command)).isSameAs(violation);
+    }
+
+    /**
+     * 동시 실행 경합은 단일 트랜잭션 테스트로 재현할 수 없어 리포지토리를 대체해 예외 변환 경로만 검증한다.
+     */
+    @DisplayName("호스트 전원 알림이 동시 생성으로 dedupe_key UNIQUE 위반이 나면 409 충돌 예외로 변환한다")
+    @Test
+    void translateBroadcastUniqueViolationToConflict() {
+        // given
+        NotificationRepository repository = Mockito.mock(NotificationRepository.class);
+        Mockito.when(repository.insertForAllActiveHosts(any(), any(), any(), any(), any(), any(), any()))
+            .thenThrow(uniqueViolation("notification." + Notification.UK_DEDUPE_KEY));
+        NotificationService service = new NotificationService(repository, notificationRenderer);
+
+        // when & then
+        assertThatThrownBy(() -> service.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID)))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("NOTICE:7:")
+            .hasCauseInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @DisplayName("호스트 전원 알림이 데드락이나 락 대기 초과로 실패하면 409 충돌 예외로 변환한다")
+    @Test
+    void translateBroadcastLockFailureToConflict() {
+        // given
+        NotificationRepository repository = Mockito.mock(NotificationRepository.class);
+        Mockito.when(repository.insertForAllActiveHosts(any(), any(), any(), any(), any(), any(), any()))
+            .thenThrow(new CannotAcquireLockException("Deadlock found when trying to get lock"));
+        NotificationService service = new NotificationService(repository, notificationRenderer);
+
+        // when & then
+        assertThatThrownBy(() -> service.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID)))
+            .isInstanceOf(ConflictException.class)
+            .hasCauseInstanceOf(CannotAcquireLockException.class);
+    }
+
+    @DisplayName("호스트 전원 알림에서 dedupe_key가 아닌 제약 위반은 409로 바꾸지 않고 원본 예외를 그대로 전파한다")
+    @Test
+    void propagateOtherConstraintViolationOfBroadcast() {
+        // given
+        NotificationRepository repository = Mockito.mock(NotificationRepository.class);
+        DataIntegrityViolationException violation = foreignKeyViolation("notification.FK_host_TO_notification");
+        Mockito.when(repository.insertForAllActiveHosts(any(), any(), any(), any(), any(), any(), any()))
+            .thenThrow(violation);
+        NotificationService service = new NotificationService(repository, notificationRenderer);
+
+        // when & then
+        assertThatThrownBy(() -> service.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID)))
+            .isSameAs(violation);
     }
 
     @DisplayName("알림함 목록은 요청 정렬과 관계없이 생성일 내림차순으로 조회된다")
