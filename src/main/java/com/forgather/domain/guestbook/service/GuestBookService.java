@@ -62,8 +62,8 @@ public class GuestBookService {
         GuestBookCardPhotos guestBookCardPhotos = getGuestBookCardPhotos(spaceCode, request, guestBookCard);
         guestBookCardPhotoRepository.saveAll(guestBookCardPhotos.getAll());
 
-        eventPublisher.publishEvent(
-            new GuestBookCardWrittenEvent(space.getId(), space.getCode(), guestBookCard.getNickname()));
+        eventPublisher.publishEvent(new GuestBookCardWrittenEvent(
+            space.getId(), space.getCode(), guestBookCard.getId(), guestBookCard.getNickname()));
         return new WriteGuestBookCardResponse(guestBookCard, guestBookCardPhotos.getAll());
     }
 

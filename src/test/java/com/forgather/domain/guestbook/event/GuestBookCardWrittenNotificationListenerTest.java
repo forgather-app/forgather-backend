@@ -36,6 +36,8 @@ import com.forgather.fixture.SpaceFixture;
 @Sql(scripts = "/cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class GuestBookCardWrittenNotificationListenerTest extends TestOnContainer {
 
+    private static final Long GUEST_BOOK_CARD_ID = 1L;
+
     @Autowired
     private ApplicationEventPublisher eventPublisher;
 
@@ -54,6 +56,10 @@ class GuestBookCardWrittenNotificationListenerTest extends TestOnContainer {
     @Autowired
     private SpaceHostRepository spaceHostRepository;
 
+    private GuestBookCardWrittenEvent writtenEvent(Space space) {
+        return new GuestBookCardWrittenEvent(space.getId(), space.getCode(), GUEST_BOOK_CARD_ID, "레오");
+    }
+
     private List<Map<String, Object>> notificationRows() {
         return jdbcTemplate.queryForList("SELECT * FROM notification ORDER BY id");
     }
@@ -67,8 +73,7 @@ class GuestBookCardWrittenNotificationListenerTest extends TestOnContainer {
         spaceHostRepository.save(new SpaceHost(space, host));
 
         // when
-        transactionTemplate.executeWithoutResult(status -> eventPublisher.publishEvent(
-            new GuestBookCardWrittenEvent(space.getId(), space.getCode(), "레오")));
+        transactionTemplate.executeWithoutResult(status -> eventPublisher.publishEvent(writtenEvent(space)));
 
         // then
         assertThat(notificationRows()).singleElement().satisfies(row -> assertAll(
@@ -89,7 +94,7 @@ class GuestBookCardWrittenNotificationListenerTest extends TestOnContainer {
 
         // when
         transactionTemplate.executeWithoutResult(status -> {
-            eventPublisher.publishEvent(new GuestBookCardWrittenEvent(space.getId(), space.getCode(), "레오"));
+            eventPublisher.publishEvent(writtenEvent(space));
             status.setRollbackOnly();
         });
 
@@ -104,8 +109,7 @@ class GuestBookCardWrittenNotificationListenerTest extends TestOnContainer {
         Space space = spaceRepository.save(SpaceFixture.createSpaceWithCode("spacecode1"));
 
         // when & then
-        assertThatCode(() -> eventPublisher.publishEvent(
-            new GuestBookCardWrittenEvent(space.getId(), space.getCode(), "레오"))).doesNotThrowAnyException();
+        assertThatCode(() -> eventPublisher.publishEvent(writtenEvent(space))).doesNotThrowAnyException();
         assertThat(notificationRows()).isEmpty();
     }
 
@@ -122,7 +126,7 @@ class GuestBookCardWrittenNotificationListenerTest extends TestOnContainer {
 
         // when & then
         assertThatCode(() -> eventPublisher.publishEvent(
-            new GuestBookCardWrittenEvent(space.getId(), null, null))).doesNotThrowAnyException();
+            new GuestBookCardWrittenEvent(space.getId(), null, null, null))).doesNotThrowAnyException();
         assertThat(notificationRows()).isEmpty();
     }
 }

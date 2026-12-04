@@ -9,11 +9,13 @@ package com.forgather.domain.guestbook.event;
  *
  * @param spaceId 카드가 작성된 스페이스의 id
  * @param spaceCode 카드가 작성된 스페이스의 코드
+ * @param guestBookCardId 작성된 카드의 id. 알림 요청이 실패했을 때 어떤 카드인지 로그로 추적하는 데 쓴다
  * @param nickname 카드 작성자 닉네임
  */
 public record GuestBookCardWrittenEvent(
     Long spaceId,
     String spaceCode,
+    Long guestBookCardId,
     String nickname
 ) {
 }

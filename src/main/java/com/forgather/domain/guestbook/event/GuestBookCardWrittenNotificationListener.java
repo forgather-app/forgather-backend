@@ -56,8 +56,8 @@ public class GuestBookCardWrittenNotificationListener {
                 command.ifPresent(found -> eventPublisher.publishEvent(new NotificationRequestedEvent(found)));
             }
         } catch (RuntimeException e) {
-            log.error("방명록 작성 알림 요청에 실패했습니다. 방명록 작성은 커밋된 상태입니다. spaceId: {}",
-                event.spaceId(), e);
+            log.error("방명록 작성 알림 요청에 실패했습니다. 방명록 작성은 커밋된 상태입니다. "
+                + "spaceId: {}, guestBookCardId: {}", event.spaceId(), event.guestBookCardId(), e);
         }
     }
 
