@@ -1,19 +1,25 @@
 package com.forgather.back_office.service;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.forgather.back_office.dto.AdminNoticeResponse;
 import com.forgather.back_office.dto.AdminNoticeDetailResponse;
+import com.forgather.back_office.dto.AdminNoticeNotificationResponse;
+import com.forgather.back_office.dto.AdminNoticeResponse;
 import com.forgather.back_office.dto.RegisterNoticeRequest;
 import com.forgather.back_office.dto.UpdateNoticeRequest;
 import com.forgather.domain.notice.model.Notice;
 import com.forgather.domain.notice.repository.NoticeRepository;
+import com.forgather.domain.notice.service.NoticeNotification;
 import com.forgather.domain.notification.event.NotificationDeleteRequestedEvent;
 import com.forgather.domain.notification.model.NotificationTarget;
 import com.forgather.domain.notification.model.NotificationType;
+import com.forgather.domain.notification.service.NotificationService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,11 +29,12 @@ import lombok.RequiredArgsConstructor;
 public class AdminNoticeService {
 
     private final NoticeRepository noticeRepository;
+    private final NotificationService notificationService;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 공지를 등록한다. 등록만으로는 알림을 만들지 않는다.
-     * 공지 알림은 관리자가 고른 공지에 대해서만 수동으로 보낸다.
+     * 공지 알림은 관리자가 고른 공지에 대해서만 {@link #sendNotification(Long)}으로 수동으로 보낸다.
      */
     @Transactional
     public AdminNoticeDetailResponse create(RegisterNoticeRequest request) {
@@ -55,6 +62,26 @@ public class AdminNoticeService {
         notice.delete();
         eventPublisher.publishEvent(new NotificationDeleteRequestedEvent(
             NotificationType.NOTICE_PUBLISHED, NotificationTarget.notice(notice.getId())));
+    }
+
+    /**
+     * 공지 알림을 탈퇴하지 않은 호스트 전원에게 만든다. 알림 생성과 발송 시각 기록을 한 트랜잭션에서 처리하므로,
+     * 알림 생성이 실패하면 발송 시각도 남지 않고 예외가 관리자에게 그대로 전달된다.
+     * 이미 받은 호스트는 건너뛰므로 재발송하면 그 사이 가입한 호스트에게만 만들어진다.
+     * 새로 만든 알림이 없으면 발송 시각을 바꾸지 않는다.
+     * <p>
+     * 공지 행을 잠그고 시작해 같은 공지의 동시 발송을 직렬화한다. 뒤의 요청은 앞의 요청이 커밋된 뒤 실행되어
+     * 이미 받은 호스트를 건너뛰고 0건으로 성공한다. 잠그지 않으면 REPEATABLE READ에서 두 INSERT … SELECT가 데드락으로 끝난다.
+     * 발송 시각은 컬럼(TIMESTAMP)과 같은 초 단위로 잘라 응답과 이후 조회의 값을 맞춘다.
+     */
+    @Transactional
+    public AdminNoticeNotificationResponse sendNotification(Long noticeId) {
+        Notice notice = noticeRepository.getByIdAndDeletedAtIsNullWithLockOrThrow(noticeId);
+        int createdCount = notificationService.createForAllActiveHosts(NoticeNotification.broadcastCommand(notice));
+        if (createdCount > 0) {
+            notice.markNotificationSent(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
+        }
+        return AdminNoticeNotificationResponse.of(notice, createdCount);
     }
 
     public AdminNoticeResponse getAllNotices(Pageable pageable) {

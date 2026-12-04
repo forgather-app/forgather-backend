@@ -7,10 +7,12 @@ import com.forgather.domain.notice.model.Notice;
 public record AdminNoticeSummaryResponse(
     Long id,
     String title,
-    LocalDateTime createdAt
+    LocalDateTime createdAt,
+    LocalDateTime notificationSentAt
 ) {
 
     public static AdminNoticeSummaryResponse from(Notice notice) {
-        return new AdminNoticeSummaryResponse(notice.getId(), notice.getTitle(), notice.getCreatedAt());
+        return new AdminNoticeSummaryResponse(notice.getId(), notice.getTitle(), notice.getCreatedAt(),
+            notice.getNotificationSentAt());
     }
 }
