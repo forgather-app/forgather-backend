@@ -2,7 +2,7 @@ package com.forgather.domain.notification.service;
 
 import org.springframework.http.HttpStatus;
 
-import com.forgather.domain.notification.model.NotificationTarget;
+import com.forgather.domain.notification.model.NotificationTargetType;
 import com.forgather.domain.notification.model.NotificationType;
 import com.forgather.global.exception.BaseException;
 import com.forgather.global.exception.BaseNullPointerException;
@@ -13,14 +13,16 @@ import com.forgather.global.exception.BaseNullPointerException;
  * 수신자를 담지 않고 SQL이 호스트를 고르므로, 재실행 시 중복을 막는 dedupeKeyPrefix가 필수다. 최종 키는 prefix + hostId다.
  *
  * @param type            알림 종류
- * @param target          탭 시 이동할 대상. 없으면 null
- * @param dedupeKeyPrefix 중복 방지 키 접두어. 예: "NOTICE:7:"
+ * @param targetType      알림 분류. 없으면 null
+ * @param link            탭 시 이동할 주소. 없으면 null
+ * @param dedupeKeyPrefix 중복 방지 키 접두어. 예: "BROADCAST:7:"
  * @param title           알림 제목. 템플릿을 거치지 않고 호출자가 정한 문구를 그대로 저장한다
  * @param body            알림 본문
  */
 public record NotificationBroadcastCommand(
     NotificationType type,
-    NotificationTarget target,
+    NotificationTargetType targetType,
+    String link,
     String dedupeKeyPrefix,
     String title,
     String body
@@ -32,7 +34,8 @@ public record NotificationBroadcastCommand(
     public static final int MAX_DEDUPE_KEY_PREFIX_LENGTH = 236;
 
     /**
-     * 제목·본문은 여기서 검사하지 않는다. 저장 직전에 알림 저장 규칙({@code Notification.validateContent})으로 검증한다.
+     * 제목·본문·링크는 여기서 검사하지 않는다. 저장 직전에 알림 저장 규칙({@code Notification.validateContent},
+     * {@code Notification.validateLink})으로 검증한다.
      */
     public NotificationBroadcastCommand {
         if (type == null) {

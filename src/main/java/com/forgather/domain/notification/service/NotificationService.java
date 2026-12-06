@@ -16,6 +16,7 @@ import com.forgather.domain.notification.dto.UnreadNotificationCountResponse;
 import com.forgather.domain.notification.model.Notification;
 import com.forgather.domain.notification.model.NotificationContent;
 import com.forgather.domain.notification.model.NotificationTarget;
+import com.forgather.domain.notification.model.NotificationTargetType;
 import com.forgather.domain.notification.model.NotificationType;
 import com.forgather.domain.notification.repository.NotificationRepository;
 import com.forgather.global.exception.BaseNullPointerException;
@@ -39,9 +40,9 @@ import lombok.RequiredArgsConstructor;
  * 수신자를 조회해야 알 수 있으면(방명록 작성) 기능 트랜잭션 안에서 조회하지 않는다. 그 조회의 실패가 기능을 롤백시키기 때문이다.
  * 기능 도메인이 자기 이벤트를 발행하고, 기능 도메인의 커밋 후 리스너가 수신자를 조회한 뒤 같은 이벤트를 발행한다.
  * 호스트의 알림 설정은 푸시 수신 여부만 뜻하므로 알림 생성 단계에서는 확인하지 않는다. 알림함 알림은 항상 만든다.
- * 호스트 전원 대상의 대량 생성(공지 알림)은 이벤트를 거치지 않고 {@link #createForAllActiveHosts(NotificationBroadcastCommand)}를
+ * 호스트 전원 대상의 대량 생성(관리자 발송 알림)은 이벤트를 거치지 않고 {@link #createForAllActiveHosts(NotificationBroadcastCommand)}를
  * 직접 호출한다. 관리자가 수동으로 보내는 알림은 알림 생성 자체가 요청의 목적이라 분리해서 지킬 기능 트랜잭션이 없고,
- * 실패와 생성 건수를 관리자에게 그대로 돌려줘야 하기 때문이다. 이 경로는 템플릿을 쓰지 않고 관리자가 쓴 제목·본문을 그대로 저장한다.
+ * 실패와 생성 건수를 관리자에게 그대로 돌려줘야 하기 때문이다. 이 경로는 템플릿을 쓰지 않고 관리자가 쓴 제목·본문·링크를 그대로 저장한다.
  * 대상이 삭제돼 알림을 숨길 때는 {@link com.forgather.domain.notification.event.NotificationDeleteRequestedEvent}를 발행한다.
  * <p>
  * 의존 방향은 기능 도메인 → notification → host이며, 이 서비스는 호출자를 모른다.
@@ -121,7 +122,7 @@ public class NotificationService {
 
     /**
      * 탈퇴하지 않은 호스트 전원에게 같은 내용의 알림을 {@code INSERT … SELECT} 한 문장으로 만든다.
-     * 제목·본문은 템플릿을 거치지 않고 요청에 담긴 문구를 그대로 쓴다.
+     * 제목·본문은 템플릿을 거치지 않고 요청에 담긴 문구를 그대로 쓴다. 대상 키는 비우고, 이동할 곳은 링크에 저장한다.
      * 중복 방지 키(prefix + hostId)가 이미 있는 호스트는 건너뛰므로 재실행해도 중복이 생기지 않는다.
      * 단건 생성 규칙(이벤트 경유)의 예외 경로이며, 관리자의 수동 발송이 호출자 트랜잭션 안에서 직접 호출한다.
      * 실패는 호출자에게 그대로 전파되어 호출자 트랜잭션을 롤백시킨다.
@@ -139,14 +140,15 @@ public class NotificationService {
             throw new BaseNullPointerException("호스트 전원 알림 생성 요청은 null일 수 없습니다.");
         }
         Notification.validateContent(command.title(), command.body());
-        NotificationTarget target = command.target();
+        Notification.validateLink(command.link());
+        NotificationTargetType targetType = command.targetType();
         try {
             return notificationRepository.insertForAllActiveHosts(
                 command.type().name(),
                 command.title(),
                 command.body(),
-                target == null ? null : target.type().name(),
-                target == null ? null : target.key(),
+                targetType == null ? null : targetType.name(),
+                command.link(),
                 command.dedupeKeyPrefix(),
                 LocalDateTime.now()
             );

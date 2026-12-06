@@ -8,12 +8,10 @@ public record AdminNoticeDetailResponse(
     Long id,
     String title,
     String body,
-    LocalDateTime createdAt,
-    LocalDateTime notificationSentAt
+    LocalDateTime createdAt
 ) {
 
     public static AdminNoticeDetailResponse from(Notice notice) {
-        return new AdminNoticeDetailResponse(notice.getId(), notice.getTitle(), notice.getBody(),
-            notice.getCreatedAt(), notice.getNotificationSentAt());
+        return new AdminNoticeDetailResponse(notice.getId(), notice.getTitle(), notice.getBody(), notice.getCreatedAt());
     }
 }

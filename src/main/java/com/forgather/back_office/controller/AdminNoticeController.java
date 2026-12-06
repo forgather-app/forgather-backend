@@ -16,11 +16,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.forgather.back_office.annotation.Admin;
-import com.forgather.back_office.dto.AdminNoticeDetailResponse;
-import com.forgather.back_office.dto.AdminNoticeNotificationResponse;
 import com.forgather.back_office.dto.AdminNoticeResponse;
+import com.forgather.back_office.dto.AdminNoticeDetailResponse;
 import com.forgather.back_office.dto.RegisterNoticeRequest;
-import com.forgather.back_office.dto.SendNoticeNotificationRequest;
 import com.forgather.back_office.dto.UpdateNoticeRequest;
 import com.forgather.back_office.model.AdminUser;
 import com.forgather.back_office.service.AdminNoticeService;
@@ -51,16 +49,6 @@ public class AdminNoticeController {
         @Admin AdminUser adminUser
     ) {
         var response = adminNoticeService.update(noticeId, request);
-        return ResponseEntity.ok(response);
-    }
-
-    @PostMapping("/{noticeId}/notifications")
-    public ResponseEntity<AdminNoticeNotificationResponse> sendNotification(
-        @PathVariable Long noticeId,
-        @Valid @RequestBody SendNoticeNotificationRequest request,
-        @Admin AdminUser adminUser
-    ) {
-        var response = adminNoticeService.sendNotification(noticeId, request);
         return ResponseEntity.ok(response);
     }
 
