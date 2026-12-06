@@ -1,7 +1,7 @@
 package com.forgather.domain.guestbook.event;
 
 /**
- * 방명록 카드가 작성됐다는 사실. {@code GuestBookService.writeCard}가 작성 트랜잭션 안에서 발행한다.
+ * 방명록 카드가 작성됐다는 사실.
  * <p>
  * 작성 트랜잭션에서는 이미 가진 값을 담아 발행만 하고, 조회나 검증을 하지 않는다.
  * 알림에 필요한 호스트 조회와 요청 조립은 커밋 뒤 {@link GuestBookCardWrittenNotificationListener}가 별도 트랜잭션에서 한다.
