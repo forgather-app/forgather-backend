@@ -244,6 +244,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    // 발송 응답을 받지 못했어도 서버에서는 발송됐을 수 있다. 상세의 발송 상태와 발송 창의 안내 문구를 서버 값으로 맞춘다.
+    // 입력한 제목과 본문은 건드리지 않는다. 다시 조회하지 못하면 화면을 그대로 둔다(발송 오류는 이미 표시했다).
+    async function refreshDetailAfterSendFailure(noticeId) {
+        try {
+            const notice = await API.getNoticeDetail(noticeId);
+            if (!detailModal.open || currentNoticeId !== noticeId) return;
+            renderDetail(notice);
+            element('sendGuide').textContent = notificationGuide(notice);
+        } catch (error) {
+            // 화면을 그대로 둔다.
+        }
+    }
+
     tableBody.addEventListener('click', event => {
         const button = event.target.closest('[data-notice-id]');
         if (button && !isSubmitting) loadDetail(button.dataset.noticeId);
@@ -295,11 +308,14 @@ document.addEventListener('DOMContentLoaded', function () {
             } else {
                 showToast(message, 'error');
             }
-            // 응답 시간 초과 뒤 서버에서 커밋됐거나 다른 관리자가 공지를 삭제했을 수 있으므로 목록을 다시 맞춘다.
+            // 응답 시간 초과 뒤 서버에서 커밋됐거나 다른 관리자가 공지를 삭제했을 수 있으므로 목록과 상세를 다시 맞춘다.
             await loadNotices(currentPage, true);
+            await refreshDetailAfterSendFailure(notice.id);
         } finally {
             setSubmitting(false);
             submitNotificationButton.textContent = '발송';
+            // 발송 창이 닫힐 때는 발송 버튼이 비활성이라 브라우저가 포커스를 되돌리지 못하므로 직접 옮긴다.
+            if (detailModal.open && !sendModal.open) element('sendNotificationBtn').focus();
         }
     });
     element('editNoticeBtn').addEventListener('click', () => {
