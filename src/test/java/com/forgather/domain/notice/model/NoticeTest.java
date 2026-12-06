@@ -4,17 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.LocalDateTime;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.forgather.global.exception.BaseException;
-import com.forgather.global.exception.BaseNullPointerException;
 
 class NoticeTest {
 
@@ -77,49 +74,6 @@ class NoticeTest {
         // given
         // when & then
         assertThatCode(() -> new Notice(title, body)).doesNotThrowAnyException();
-    }
-
-    @DisplayName("새로 만든 공지는 알림 발송 시각이 없다")
-    @Test
-    void newNoticeHasNoNotificationSentAt() {
-        // given
-        // when
-        Notice notice = new Notice("공지 제목", "공지 본문");
-
-        // then
-        assertThat(notice.getNotificationSentAt()).isNull();
-    }
-
-    @DisplayName("알림 발송 시각을 다시 기록하면 이전 발송 시각을 덮어쓴다")
-    @Test
-    void markNotificationSentOverwritesPreviousSentAt() {
-        // given
-        Notice notice = new Notice("공지 제목", "공지 본문");
-        LocalDateTime firstSentAt = LocalDateTime.of(2026, 12, 4, 10, 0);
-        LocalDateTime resentAt = firstSentAt.plusDays(1);
-        notice.markNotificationSent(firstSentAt);
-
-        // when
-        notice.markNotificationSent(resentAt);
-
-        // then
-        assertThat(notice.getNotificationSentAt()).isEqualTo(resentAt);
-    }
-
-    @DisplayName("알림 발송 시각이 null이면 기록할 수 없고 기존 발송 시각을 유지한다")
-    @Test
-    void rejectNullNotificationSentAt() {
-        // given
-        Notice notice = new Notice("공지 제목", "공지 본문");
-        LocalDateTime sentAt = LocalDateTime.of(2026, 12, 4, 10, 0);
-        notice.markNotificationSent(sentAt);
-
-        // when
-        assertThatThrownBy(() -> notice.markNotificationSent(null))
-            .isInstanceOf(BaseNullPointerException.class);
-
-        // then
-        assertThat(notice.getNotificationSentAt()).isEqualTo(sentAt);
     }
 
     static Stream<Arguments> maximumNotices() {

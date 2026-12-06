@@ -53,6 +53,7 @@ import jakarta.persistence.EntityManager;
 class NotificationServiceTest extends TestOnContainer {
 
     private static final Long NOTICE_ID = 7L;
+    private static final Long BROADCAST_ID = 7L;
 
     private final NotificationService notificationService;
     private final NotificationRenderer notificationRenderer;
@@ -298,9 +299,9 @@ class NotificationServiceTest extends TestOnContainer {
 
         // when & then
         assertThatThrownBy(() -> service.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID)))
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID)))
             .isInstanceOf(ConflictException.class)
-            .hasMessageContaining("NOTICE:7:")
+            .hasMessageContaining("BROADCAST:7:")
             .hasCauseInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -315,7 +316,7 @@ class NotificationServiceTest extends TestOnContainer {
 
         // when & then
         assertThatThrownBy(() -> service.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID)))
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID)))
             .isInstanceOf(ConflictException.class)
             .hasCauseInstanceOf(CannotAcquireLockException.class);
     }
@@ -332,7 +333,7 @@ class NotificationServiceTest extends TestOnContainer {
 
         // when & then
         assertThatThrownBy(() -> service.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID)))
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID)))
             .isSameAs(violation);
     }
 
@@ -524,10 +525,10 @@ class NotificationServiceTest extends TestOnContainer {
 
         // when
         int created = notificationService.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID));
 
         // then
-        List<Map<String, Object>> rows = notificationRowsOfType(NotificationType.NOTICE_PUBLISHED);
+        List<Map<String, Object>> rows = notificationRowsOfType(NotificationType.ADMIN_MESSAGE);
         assertAll(
             () -> assertThat(created).isEqualTo(3),
             () -> assertThat(rows).extracting(row -> ((Number)row.get("host_id")).longValue())
@@ -536,8 +537,9 @@ class NotificationServiceTest extends TestOnContainer {
                 () -> assertThat(row.get("title")).isEqualTo(NotificationBroadcastCommandFixture.NOTIFICATION_TITLE),
                 () -> assertThat(row.get("body")).isEqualTo(NotificationBroadcastCommandFixture.NOTIFICATION_BODY),
                 () -> assertThat(row.get("target_type")).isEqualTo("NOTICE"),
-                () -> assertThat(row.get("target_key")).isEqualTo(String.valueOf(NOTICE_ID)),
-                () -> assertThat(row.get("dedupe_key")).isEqualTo("NOTICE:7:" + row.get("host_id")),
+                () -> assertThat(row.get("target_key")).isNull(),
+                () -> assertThat(row.get("link")).isEqualTo(NotificationBroadcastCommandFixture.NOTIFICATION_LINK),
+                () -> assertThat(row.get("dedupe_key")).isEqualTo("BROADCAST:7:" + row.get("host_id")),
                 () -> assertThat(row.get("read_at")).isNull(),
                 () -> assertThat(row.get("sent_at")).isNull(),
                 () -> assertThat(row.get("deleted_at")).isNull(),
@@ -558,12 +560,12 @@ class NotificationServiceTest extends TestOnContainer {
 
         // when
         int created = notificationService.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID));
 
         // then
         assertAll(
             () -> assertThat(created).isEqualTo(2),
-            () -> assertThat(notifiedHostIds(NotificationType.NOTICE_PUBLISHED))
+            () -> assertThat(notifiedHostIds(NotificationType.ADMIN_MESSAGE))
                 .containsExactly(active.getId(), pushDisabled.getId())
         );
     }
@@ -573,36 +575,38 @@ class NotificationServiceTest extends TestOnContainer {
     void createForAllActiveHostsSkipsExistingDedupeKeys() {
         // given
         Host existing = saveHost();
-        notificationService.createForAllActiveHosts(NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+        notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID));
         Host joinedLater = saveHost();
 
         // when
         int created = notificationService.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID));
 
         // then
         assertAll(
             () -> assertThat(created).isEqualTo(1),
-            () -> assertThat(notifiedHostIds(NotificationType.NOTICE_PUBLISHED))
+            () -> assertThat(notifiedHostIds(NotificationType.ADMIN_MESSAGE))
                 .containsExactly(existing.getId(), joinedLater.getId())
         );
     }
 
-    @DisplayName("다른 공지의 호스트 전원 알림은 중복 방지 키가 달라 같은 호스트에게도 만들어진다")
+    @DisplayName("다른 발송의 호스트 전원 알림은 중복 방지 키가 달라 같은 호스트에게도 만들어진다")
     @Test
-    void createForAllActiveHostsForAnotherNotice() {
+    void createForAllActiveHostsForAnotherBroadcast() {
         // given
         saveHost();
-        notificationService.createForAllActiveHosts(NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+        notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID));
 
         // when
         int created = notificationService.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID + 1));
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID + 1));
 
         // then
         assertAll(
             () -> assertThat(created).isEqualTo(1),
-            () -> assertThat(notificationRowsOfType(NotificationType.NOTICE_PUBLISHED)).hasSize(2)
+            () -> assertThat(notificationRowsOfType(NotificationType.ADMIN_MESSAGE)).hasSize(2)
         );
     }
 
@@ -614,30 +618,31 @@ class NotificationServiceTest extends TestOnContainer {
 
         // when
         int created = notificationService.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID));
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID));
 
         // then
         assertAll(
             () -> assertThat(created).isZero(),
-            () -> assertThat(notificationRowsOfType(NotificationType.NOTICE_PUBLISHED)).isEmpty()
+            () -> assertThat(notificationRowsOfType(NotificationType.ADMIN_MESSAGE)).isEmpty()
         );
     }
 
-    @DisplayName("대상이 없는 호스트 전원 알림은 대상 컬럼을 비워 저장한다")
+    @DisplayName("분류와 링크가 없는 호스트 전원 알림은 분류·대상 키·링크 컬럼을 비워 저장한다")
     @Test
-    void createForAllActiveHostsWithoutTarget() {
+    void createForAllActiveHostsWithoutTargetTypeAndLink() {
         // given
         saveHost();
 
         // when
         notificationService.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommandWithoutTarget(NOTICE_ID));
+            NotificationBroadcastCommandFixture.createAdminCommandWithoutTargetTypeAndLink(BROADCAST_ID));
 
         // then
-        Map<String, Object> row = notificationRowsOfType(NotificationType.NOTICE_PUBLISHED).getFirst();
+        Map<String, Object> row = notificationRowsOfType(NotificationType.ADMIN_MESSAGE).getFirst();
         assertAll(
             () -> assertThat(row.get("target_type")).isNull(),
-            () -> assertThat(row.get("target_key")).isNull()
+            () -> assertThat(row.get("target_key")).isNull(),
+            () -> assertThat(row.get("link")).isNull()
         );
     }
 
@@ -649,11 +654,26 @@ class NotificationServiceTest extends TestOnContainer {
 
         // when & then
         assertThatThrownBy(() -> notificationService.createForAllActiveHosts(
-            NotificationBroadcastCommandFixture.createNoticeCommand(NOTICE_ID, "   ", "본문")))
+            NotificationBroadcastCommandFixture.createAdminCommand(BROADCAST_ID, "   ", "본문")))
             .isInstanceOfSatisfying(BaseException.class, exception ->
                 assertThat(exception.getStatusCode()).isEqualTo(500))
             .hasMessageContaining("알림 제목은 공백만 입력할 수 없습니다.");
-        assertThat(notificationRowsOfType(NotificationType.NOTICE_PUBLISHED)).isEmpty();
+        assertThat(notificationRowsOfType(NotificationType.ADMIN_MESSAGE)).isEmpty();
+    }
+
+    @DisplayName("호스트 전원 알림의 링크가 공백만이면 아무에게도 만들지 않고 예외를 던진다")
+    @Test
+    void createForAllActiveHostsWithBlankLink() {
+        // given
+        saveHost();
+
+        // when & then
+        assertThatThrownBy(() -> notificationService.createForAllActiveHosts(
+            NotificationBroadcastCommandFixture.createAdminCommandWithLink(BROADCAST_ID, "   ")))
+            .isInstanceOfSatisfying(BaseException.class, exception ->
+                assertThat(exception.getStatusCode()).isEqualTo(500))
+            .hasMessageContaining("알림 링크는 공백만 입력할 수 없습니다.");
+        assertThat(notificationRowsOfType(NotificationType.ADMIN_MESSAGE)).isEmpty();
     }
 
     @DisplayName("호스트 전원 알림 생성 요청이 null이면 예외를 던진다")

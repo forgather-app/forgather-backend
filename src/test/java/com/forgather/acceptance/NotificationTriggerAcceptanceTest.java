@@ -4,8 +4,6 @@ import static com.forgather.back_office.auth.session.SessionConstants.SESSION_CO
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
-import java.util.Map;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,8 +18,10 @@ import com.forgather.back_office.model.AdminUser;
 import com.forgather.back_office.repository.AdminUserRepository;
 import com.forgather.domain.host.model.Host;
 import com.forgather.domain.host.repository.HostRepository;
+import com.forgather.domain.notification.repository.NotificationRepository;
 import com.forgather.fixture.AdminUserFixture;
 import com.forgather.fixture.HostFixture;
+import com.forgather.fixture.NotificationFixture;
 import com.forgather.global.auth.util.JwtTokenProvider;
 
 import io.restassured.http.ContentType;
@@ -29,7 +29,8 @@ import io.restassured.module.mockmvc.RestAssuredMockMvc;
 import io.restassured.path.json.JsonPath;
 
 /**
- * 공지 알림이 등록만으로는 쌓이지 않고 관리자가 공지 알림 발송 API를 호출한 뒤에만 쌓이는 흐름을 검증한다.
+ * 공지를 등록하는 것만으로는 알림이 쌓이지 않고, 공지를 삭제하면 그 공지를 가리키는 알림이 알림함에서 빠지는 흐름을 검증한다.
+ * 관리자가 직접 보내는 알림은 AdminNotificationAcceptanceTest에서 검증한다.
  */
 @DisplayName("인수 테스트: 알림 생성 트리거")
 @AutoConfigureMockMvc
@@ -42,6 +43,9 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
     private HostRepository hostRepository;
 
     @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
     private AdminUserRepository adminUserRepository;
 
     @Autowired
@@ -50,6 +54,8 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
+    private Host host;
+    private Host otherHost;
     private String hostAccessToken;
     private String otherHostAccessToken;
     private String adminSessionId;
@@ -57,8 +63,8 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
     @BeforeEach
     void setUpMockMvc() {
         RestAssuredMockMvc.mockMvc(mockMvc);
-        Host host = hostRepository.save(HostFixture.createHost());
-        Host otherHost = hostRepository.save(HostFixture.createHost());
+        host = hostRepository.save(HostFixture.createHost());
+        otherHost = hostRepository.save(HostFixture.createHost());
         hostAccessToken = jwtTokenProvider.generateAccessToken(host.getId());
         otherHostAccessToken = jwtTokenProvider.generateAccessToken(otherHost.getId());
         AdminUser admin = adminUserRepository.save(AdminUserFixture.createAdminUser("공지 관리자"));
@@ -79,15 +85,13 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
             .getLong("id");
     }
 
-    private void sendNoticeNotification(long noticeId, String title, String body) {
-        RestAssuredMockMvc.given()
-            .postProcessors(withCookie(SESSION_COOKIE_NAME, adminSessionId))
-            .contentType(ContentType.JSON)
-            .body(Map.of("title", title, "body", body))
-            .when()
-            .post("/admin/notices/{id}/notifications", noticeId)
-            .then()
-            .statusCode(HttpStatus.OK.value());
+    /**
+     * 두 호스트의 알림함에 이 공지를 가리키는 알림이 한 건씩 있는 상태를 만든다.
+     * 공지를 가리키는 알림을 만드는 API가 지금은 없으므로 알림을 직접 저장한다.
+     */
+    private void saveNoticeNotifications(long noticeId) {
+        notificationRepository.save(NotificationFixture.createNoticeNotificationWithHost(host, noticeId));
+        notificationRepository.save(NotificationFixture.createNoticeNotificationWithHost(otherHost, noticeId));
     }
 
     private void deleteNotice(long noticeId) {
@@ -137,38 +141,12 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
         );
     }
 
-    @DisplayName("운영자가 공지 알림을 보내면 모든 호스트의 알림함에 운영자가 쓴 제목·본문의 공지 알림이 쌓인다")
-    @Test
-    void noticePublishedNotification() {
-        // given
-        long noticeId = registerNotice("11월 정기 점검 안내");
-
-        // when
-        sendNoticeNotification(noticeId, "점검 안내", "새벽 2시부터 4시까지 서비스를 이용할 수 없어요.");
-
-        // then
-        JsonPath hostNotifications = getNotifications(hostAccessToken);
-        JsonPath otherHostNotifications = getNotifications(otherHostAccessToken);
-        assertAll(
-            () -> assertThat(hostNotifications.getString("data.notifications[0].type")).isEqualTo("NOTICE_PUBLISHED"),
-            () -> assertThat(hostNotifications.getString("data.notifications[0].title")).isEqualTo("점검 안내"),
-            () -> assertThat(hostNotifications.getString("data.notifications[0].body"))
-                .isEqualTo("새벽 2시부터 4시까지 서비스를 이용할 수 없어요."),
-            () -> assertThat(hostNotifications.getString("data.notifications[0].targetType")).isEqualTo("NOTICE"),
-            () -> assertThat(hostNotifications.getString("data.notifications[0].targetKey"))
-                .isEqualTo(String.valueOf(noticeId)),
-            () -> assertThat(otherHostNotifications.getList("data.notifications")).hasSize(1),
-            () -> assertThat(getUnreadCount(hostAccessToken)).isEqualTo(1),
-            () -> assertThat(getUnreadCount(otherHostAccessToken)).isEqualTo(1)
-        );
-    }
-
-    @DisplayName("운영자가 공지를 삭제하면 공지 알림이 모든 호스트의 알림함과 미읽음 개수에서 빠진다")
+    @DisplayName("운영자가 공지를 삭제하면 그 공지를 가리키는 알림이 모든 호스트의 알림함과 미읽음 개수에서 빠진다")
     @Test
     void hideNoticeNotificationWhenNoticeDeleted() {
         // given
         long noticeId = registerNotice("11월 정기 점검 안내");
-        sendNoticeNotification(noticeId, "점검 안내", "본문");
+        saveNoticeNotifications(noticeId);
 
         // when
         deleteNotice(noticeId);

@@ -22,11 +22,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.forgather.back_office.auth.session.SessionManager;
-import com.forgather.back_office.dto.AdminNoticeDetailResponse;
-import com.forgather.back_office.dto.AdminNoticeNotificationResponse;
 import com.forgather.back_office.dto.AdminNoticeResponse;
+import com.forgather.back_office.dto.AdminNoticeDetailResponse;
 import com.forgather.back_office.dto.RegisterNoticeRequest;
-import com.forgather.back_office.dto.SendNoticeNotificationRequest;
 import com.forgather.back_office.model.AdminUser;
 import com.forgather.back_office.repository.AdminUserRepository;
 import com.forgather.domain.host.model.Host;
@@ -195,8 +193,7 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
             Arguments.of("GET", "/admin/notices", authentication),
             Arguments.of("GET", "/admin/notices/1", authentication),
             Arguments.of("PUT", "/admin/notices/1", authentication),
-            Arguments.of("DELETE", "/admin/notices/1", authentication),
-            Arguments.of("POST", "/admin/notices/1/notifications", authentication)));
+            Arguments.of("DELETE", "/admin/notices/1", authentication)));
     }
 
     @DisplayName("없는 공지 상세를 요청하면 404를 반환한다")
@@ -233,7 +230,7 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
         // then
         assertAll(
             () -> assertThat(response.extract().jsonPath().getMap("").keySet())
-                .containsExactlyInAnyOrder("id", "title", "body", "createdAt", "notificationSentAt"),
+                .containsExactlyInAnyOrder("id", "title", "body", "createdAt"),
             () -> assertThat(updated.id()).isEqualTo(older.getId()),
             () -> assertThat(updated.title()).isEqualTo(title),
             () -> assertThat(updated.body()).isEqualTo(body),
@@ -373,102 +370,6 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
                 .put("/admin/notices/{id}", id).then().statusCode(404);
             givenWithSession().delete("/admin/notices/{id}", id).then().statusCode(404);
         }
-    }
-
-    @DisplayName("관리자가 공지 알림을 보내면 생성 건수와 발송 시각을 반환하고 목록과 상세에 발송 시각이 표시된다")
-    @Test
-    void sendNoticeNotificationAsAdmin() {
-        // given
-        hostRepository.save(HostFixture.createHost());
-        hostRepository.save(HostFixture.createHost());
-        AdminNoticeDetailResponse created = givenWithSession().contentType(ContentType.JSON)
-            .body(new RegisterNoticeRequest("11월 정기 점검 안내", "본문")).post("/admin/notices")
-            .then().statusCode(201).extract().as(AdminNoticeDetailResponse.class);
-
-        // when
-        AdminNoticeNotificationResponse response = givenWithNotificationRequest()
-            .post("/admin/notices/{id}/notifications", created.id())
-            .then().statusCode(200).extract().as(AdminNoticeNotificationResponse.class);
-
-        // then
-        AdminNoticeResponse list = givenWithSession().get("/admin/notices")
-            .then().statusCode(200).extract().as(AdminNoticeResponse.class);
-        AdminNoticeDetailResponse detail = givenWithSession().get("/admin/notices/{id}", created.id())
-            .then().statusCode(200).extract().as(AdminNoticeDetailResponse.class);
-        assertAll(
-            () -> assertThat(created.notificationSentAt()).isNull(),
-            () -> assertThat(response.noticeId()).isEqualTo(created.id()),
-            () -> assertThat(response.createdCount()).isEqualTo(2),
-            () -> assertThat(response.notificationSentAt()).isNotNull(),
-            () -> assertThat(list.notices().getFirst().notificationSentAt()).isEqualTo(response.notificationSentAt()),
-            () -> assertThat(detail.notificationSentAt()).isEqualTo(response.notificationSentAt())
-        );
-    }
-
-    @DisplayName("이미 알림을 받은 호스트만 있는 공지 알림을 다시 보내면 생성 건수 0을 반환한다")
-    @Test
-    void resendNoticeNotificationReturnsZeroCreatedCount() {
-        // given
-        hostRepository.save(HostFixture.createHost());
-        Notice notice = noticeRepository.save(new Notice("11월 정기 점검 안내", "본문"));
-        givenWithNotificationRequest().post("/admin/notices/{id}/notifications", notice.getId())
-            .then().statusCode(200);
-
-        // when
-        AdminNoticeNotificationResponse response = givenWithNotificationRequest()
-            .post("/admin/notices/{id}/notifications", notice.getId())
-            .then().statusCode(200).extract().as(AdminNoticeNotificationResponse.class);
-
-        // then
-        assertAll(
-            () -> assertThat(response.createdCount()).isZero(),
-            () -> assertThat(response.notificationSentAt()).isNotNull()
-        );
-    }
-
-    @DisplayName("없거나 삭제된 공지의 알림을 보내면 404를 반환한다")
-    @Test
-    void rejectSendingNotificationOfMissingOrDeletedNotice() {
-        // given
-        Notice deleted = noticeRepository.save(new Notice("삭제할 공지", "본문"));
-        deleted.delete();
-        noticeRepository.save(deleted);
-
-        // when & then
-        for (Long id : List.of(999999L, deleted.getId())) {
-            givenWithNotificationRequest().post("/admin/notices/{id}/notifications", id).then().statusCode(404);
-        }
-    }
-
-    @DisplayName("공지 알림의 제목이나 본문이 비었거나 길이 제한을 넘으면 400을 반환하고 알림을 만들지 않는다")
-    @ParameterizedTest(name = "[{index}]")
-    @MethodSource("invalidNotificationContents")
-    void rejectInvalidNotificationContent(String title, String body) {
-        // given
-        hostRepository.save(HostFixture.createHost());
-        Notice notice = noticeRepository.save(new Notice("11월 정기 점검 안내", "본문"));
-
-        // when & then
-        givenWithSession().contentType(ContentType.JSON)
-            .body(new SendNoticeNotificationRequest(title, body))
-            .post("/admin/notices/{id}/notifications", notice.getId())
-            .then().statusCode(400);
-        assertThat(noticeRepository.getByIdAndDeletedAtIsNullOrThrow(notice.getId()).getNotificationSentAt()).isNull();
-    }
-
-    static Stream<Arguments> invalidNotificationContents() {
-        return Stream.of(
-            Arguments.of(null, "본문"),
-            Arguments.of("제목", null),
-            Arguments.of("   ", "본문"),
-            Arguments.of("제목", "   "),
-            Arguments.of("가".repeat(101), "본문"),
-            Arguments.of("제목", "가".repeat(501)));
-    }
-
-    private MockMvcRequestSpecification givenWithNotificationRequest() {
-        return givenWithSession().contentType(ContentType.JSON)
-            .body(new SendNoticeNotificationRequest("점검 안내", "새벽 2시부터 4시까지 서비스를 이용할 수 없어요."));
     }
 
     private MockMvcRequestSpecification givenWithSession() {
