@@ -3,11 +3,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const tableBody = element('noticesTableBody');
     const createModal = element('createModal');
     const detailModal = element('detailModal');
-    const sendModal = element('sendModal');
-    const notificationForm = element('notificationForm');
-    const notificationTitleInput = element('notificationTitle');
-    const notificationBodyInput = element('notificationBody');
-    const submitNotificationButton = element('submitNotificationBtn');
     const form = element('noticeForm');
     const submitButton = element('submitNoticeBtn');
     const titleInput = element('noticeTitle');
@@ -39,13 +34,6 @@ document.addEventListener('DOMContentLoaded', function () {
         updateCharacterCount(bodyInput, 'bodyCount', 'bodyWarning', 10000);
     }
 
-    function updateNotificationCharacterCounts() {
-        updateCharacterCount(notificationTitleInput, 'notificationTitleCount', 'notificationTitleWarning', 100);
-        updateCharacterCount(notificationBodyInput, 'notificationBodyCount', 'notificationBodyWarning', 500);
-    }
-
-    notificationTitleInput.addEventListener('input', updateNotificationCharacterCounts);
-    notificationBodyInput.addEventListener('input', updateNotificationCharacterCounts);
     titleInput.addEventListener('input', updateCharacterCounts);
     bodyInput.addEventListener('input', updateCharacterCounts);
 
@@ -53,24 +41,11 @@ document.addEventListener('DOMContentLoaded', function () {
         return value ? new Date(value).toLocaleString('ko-KR') : '-';
     }
 
-    function formatNotificationSentAt(value) {
-        return value ? formatDate(value) : '미발송';
-    }
-
-    // 전원에게 보내는 알림은 취소할 수 없으므로, 처음 보내는지 다시 보내는지에 따라 대상을 구분해 안내한다.
-    function notificationGuide(notice) {
-        if (!notice.notificationSentAt) {
-            return '탈퇴하지 않은 호스트 전원에게 아래 제목과 본문으로 알림을 보냅니다.\n보낸 알림은 취소할 수 없습니다.';
-        }
-        return `이 공지의 알림을 ${formatDate(notice.notificationSentAt)}에 보냈습니다.\n` +
-            '다시 보내면 아직 알림을 받지 않은 호스트에게만 아래 제목과 본문으로 보냅니다.';
-    }
-
-    function showToast(message, type = 'success') {
+    function showToast(message) {
         const toast = element('toast');
         clearTimeout(toastTimeout);
         toast.textContent = message;
-        toast.className = `toast ${type} show`;
+        toast.className = 'toast success show';
         toastTimeout = setTimeout(() => toast.classList.remove('show'), 3000);
     }
 
@@ -84,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.close();
     }
 
-    [createModal, detailModal, sendModal].forEach(modal => {
+    [createModal, detailModal].forEach(modal => {
         modal.addEventListener('close', () => {
             if (modal === detailModal) {
                 detailRequest++;
@@ -92,9 +67,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 loadedNotice = null;
                 updateActions();
             }
-            if (!createModal.open && !detailModal.open && !sendModal.open) {
-                document.body.classList.remove('modal-open');
-            }
+            if (!createModal.open && !detailModal.open) document.body.classList.remove('modal-open');
         });
         modal.addEventListener('click', event => {
             if (event.target !== modal) return;
@@ -125,10 +98,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const dateCell = document.createElement('td');
             dateCell.className = 'px-lg py-md text-sm text-text-secondary';
             dateCell.textContent = formatDate(notice.createdAt);
-            const notificationCell = document.createElement('td');
-            notificationCell.className = 'px-lg py-md text-sm text-text-secondary';
-            notificationCell.textContent = formatNotificationSentAt(notice.notificationSentAt);
-            row.append(titleCell, dateCell, notificationCell);
+            row.append(titleCell, dateCell);
             tableBody.appendChild(row);
         });
         element('emptyMessage').hidden = notices.length !== 0;
@@ -165,7 +135,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function updateActions() {
-        element('sendNotificationBtn').disabled = isSubmitting || !loadedNotice;
         element('editNoticeBtn').disabled = isSubmitting || !loadedNotice;
         element('deleteNoticeBtn').disabled = isSubmitting || !loadedNotice;
     }
@@ -175,9 +144,6 @@ document.addEventListener('DOMContentLoaded', function () {
         submitButton.disabled = isBusy;
         titleInput.disabled = isBusy;
         bodyInput.disabled = isBusy;
-        submitNotificationButton.disabled = isBusy;
-        notificationTitleInput.disabled = isBusy;
-        notificationBodyInput.disabled = isBusy;
         ['openCreateBtn', 'retryListBtn', 'retryDetailBtn'].forEach(id => {
             element(id).disabled = isBusy;
         });
@@ -211,8 +177,6 @@ document.addEventListener('DOMContentLoaded', function () {
         element('detailTitle').textContent = notice.title;
         element('detailBody').textContent = notice.body;
         element('detailDate').textContent = `등록일: ${formatDate(notice.createdAt)}`;
-        element('detailNotificationStatus').textContent =
-            `알림 발송: ${formatNotificationSentAt(notice.notificationSentAt)}`;
         element('detailLoading').hidden = true;
         element('detailError').hidden = true;
         element('detailContent').hidden = false;
@@ -244,19 +208,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 발송 응답을 받지 못했어도 서버에서는 발송됐을 수 있다. 상세의 발송 상태와 발송 창의 안내 문구를 서버 값으로 맞춘다.
-    // 입력한 제목과 본문은 건드리지 않는다. 다시 조회하지 못하면 화면을 그대로 둔다(발송 오류는 이미 표시했다).
-    async function refreshDetailAfterSendFailure(noticeId) {
-        try {
-            const notice = await API.getNoticeDetail(noticeId);
-            if (!detailModal.open || currentNoticeId !== noticeId) return;
-            renderDetail(notice);
-            element('sendGuide').textContent = notificationGuide(notice);
-        } catch (error) {
-            // 화면을 그대로 둔다.
-        }
-    }
-
     tableBody.addEventListener('click', event => {
         const button = event.target.closest('[data-notice-id]');
         if (button && !isSubmitting) loadDetail(button.dataset.noticeId);
@@ -270,54 +221,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     element('logoutBtn').addEventListener('click', () => Auth.logout());
 
-    // 알림 문구는 관리자가 직접 쓴다. 제목칸은 공지 제목으로 채워 두고 본문칸은 비워 둔다.
-    element('sendNotificationBtn').addEventListener('click', () => {
-        if (isSubmitting || !loadedNotice) return;
-        notificationForm.reset();
-        notificationTitleInput.value = loadedNotice.title;
-        element('sendGuide').textContent = notificationGuide(loadedNotice);
-        element('sendError').hidden = true;
-        updateNotificationCharacterCounts();
-        openModal(sendModal);
-    });
-
-    notificationForm.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (isSubmitting || !loadedNotice) return;
-        const notice = loadedNotice;
-        const title = notificationTitleInput.value;
-        const body = notificationBodyInput.value;
-        setSubmitting(true);
-        detailRequest++;
-        submitNotificationButton.textContent = '발송 중...';
-        element('sendError').hidden = true;
-        try {
-            const result = await API.sendNoticeNotification(notice.id, title, body);
-            sendModal.close();
-            // 발송 중에 상세 모달이 닫혔다면(Esc를 연달아 누른 경우) 닫힌 모달에 상태를 다시 채우지 않는다.
-            if (detailModal.open) renderDetail({...notice, notificationSentAt: result.notificationSentAt});
-            await loadNotices(currentPage);
-            showToast(result.createdCount > 0
-                ? `호스트 ${result.createdCount.toLocaleString('ko-KR')}명에게 알림을 보냈습니다.`
-                : '새로 알림을 받을 호스트가 없습니다.');
-        } catch (error) {
-            const message = error.message || '알림 발송에 실패했습니다. 다시 시도해주세요.';
-            if (sendModal.open) {
-                element('sendError').textContent = message;
-                element('sendError').hidden = false;
-            } else {
-                showToast(message, 'error');
-            }
-            // 응답 시간 초과 뒤 서버에서 커밋됐거나 다른 관리자가 공지를 삭제했을 수 있으므로 목록과 상세를 다시 맞춘다.
-            await loadNotices(currentPage, true);
-            await refreshDetailAfterSendFailure(notice.id);
-        } finally {
-            setSubmitting(false);
-            submitNotificationButton.textContent = '발송';
-            // 발송 창이 닫힐 때는 발송 버튼이 비활성이라 브라우저가 포커스를 되돌리지 못하므로 직접 옮긴다.
-            if (detailModal.open && !sendModal.open) element('sendNotificationBtn').focus();
-        }
-    });
     element('editNoticeBtn').addEventListener('click', () => {
         if (loadedNotice && !isSubmitting) openForm(loadedNotice);
     });

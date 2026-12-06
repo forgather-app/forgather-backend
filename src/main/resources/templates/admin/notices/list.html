@@ -14,7 +14,7 @@
         <div class="max-w-7xl mx-auto">
             <div class="mb-xl pb-lg border-b border-border-color">
                 <h2 class="text-3xl font-bold text-text-primary mb-xs">공지 관리</h2>
-                <p class="text-text-secondary">공지를 작성하고, 등록된 공지를 수정·삭제하거나 호스트에게 알림을 보냅니다.</p>
+                <p class="text-text-secondary">공지를 작성하고 등록된 공지를 수정하거나 삭제합니다.</p>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-md mb-lg">
                 <p id="totalCountInfo" class="text-sm text-text-secondary" aria-live="polite"></p>
@@ -31,7 +31,6 @@
                     <thead><tr class="bg-neutral-100 border-b border-border-color">
                         <th scope="col" class="px-lg py-md text-left text-sm">제목</th>
                         <th scope="col" class="px-lg py-md text-left text-sm w-40">등록일</th>
-                        <th scope="col" class="px-lg py-md text-left text-sm w-40">알림 발송</th>
                     </tr></thead>
                     <tbody id="noticesTableBody" class="divide-y divide-border-color"></tbody>
                 </table>
@@ -80,44 +79,14 @@
         </div>
         <article id="detailContent" hidden>
             <h4 id="detailTitle" class="notice-text text-xl font-semibold mb-sm"></h4>
-            <p id="detailDate" class="text-sm text-text-secondary mb-xs"></p>
-            <p id="detailNotificationStatus" class="text-sm text-text-secondary mb-lg"></p>
+            <p id="detailDate" class="text-sm text-text-secondary mb-lg"></p>
             <div id="detailBody" class="notice-text text-text-primary"></div>
         </article>
         <p id="detailActionError" role="alert" class="text-danger mt-lg" hidden></p>
         <div class="flex justify-end gap-sm mt-lg">
-            <button id="sendNotificationBtn" type="button" disabled class="px-lg py-2.5 min-h-[44px] border border-border-color rounded-lg cursor-pointer disabled:opacity-50">알림 발송</button>
             <button id="editNoticeBtn" type="button" disabled class="px-lg py-2.5 min-h-[44px] border border-border-color rounded-lg cursor-pointer disabled:opacity-50">수정</button>
             <button id="deleteNoticeBtn" type="button" disabled class="px-lg py-2.5 min-h-[44px] border border-border-color rounded-lg text-danger cursor-pointer disabled:opacity-50">삭제</button>
         </div>
-    </dialog>
-
-    <dialog id="sendModal" class="notice-modal p-lg bg-surface rounded-lg shadow-lg" aria-labelledby="sendModalTitle">
-        <div class="flex items-center justify-between gap-md mb-lg">
-            <h3 id="sendModalTitle" class="text-xl font-semibold">알림 발송</h3>
-            <button type="button" data-close="sendModal" class="min-h-[44px] px-md cursor-pointer" aria-label="알림 발송 닫기">닫기</button>
-        </div>
-        <p id="sendGuide" class="notice-text text-sm text-text-secondary mb-lg"></p>
-        <form id="notificationForm">
-            <label for="notificationTitle" class="block font-medium mb-sm">알림 제목</label>
-            <input id="notificationTitle" name="title" type="text" required autofocus aria-describedby="notificationTitleHelp" class="w-full px-md py-2.5 border border-border-color rounded-lg focus:ring-2 focus:ring-primary">
-            <p id="notificationTitleHelp" class="text-sm text-text-secondary mt-xs mb-lg">
-                <span id="notificationTitleCount" aria-live="polite">0/100</span>
-                <span id="notificationTitleWarning" class="notice-limit-warning" role="alert" hidden>알림 제목은 100자 이하로 입력해주세요.</span>
-            </p>
-            <label for="notificationBody" class="block font-medium mb-sm">알림 본문</label>
-            <textarea id="notificationBody" name="body" required rows="4" placeholder="예: 12월 10일 새벽 2시부터 4시까지 점검으로 서비스를 이용할 수 없어요." aria-describedby="notificationBodyGuide notificationBodyHelp" class="w-full px-md py-md border border-border-color rounded-lg focus:ring-2 focus:ring-primary"></textarea>
-            <p id="notificationBodyGuide" class="text-sm text-text-secondary mt-xs">알림을 눌러 보지 않아도 내용을 알 수 있도록 공지의 핵심을 요약해 주세요. 목록에서는 앞부분만 보일 수 있으니 중요한 내용을 앞 40~80자 안에 써 주세요.</p>
-            <p id="notificationBodyHelp" class="text-sm text-text-secondary mt-xs mb-lg">
-                <span id="notificationBodyCount" aria-live="polite">0/500</span>
-                <span id="notificationBodyWarning" class="notice-limit-warning" role="alert" hidden>알림 본문은 500자 이하로 입력해주세요.</span>
-            </p>
-            <p id="sendError" role="alert" class="text-danger mb-md" hidden></p>
-            <div class="flex justify-end gap-sm">
-                <button type="button" data-close="sendModal" class="px-lg py-2.5 min-h-[44px] border border-border-color rounded-lg cursor-pointer">취소</button>
-                <button id="submitNotificationBtn" type="submit" class="px-lg py-2.5 min-h-[44px] bg-primary text-white rounded-lg hover:bg-primary-hover cursor-pointer disabled:opacity-50">발송</button>
-            </div>
-        </form>
     </dialog>
     <div th:replace="~{admin/layout/fragments :: toast}"></div>
     <script th:src="@{/js/admin/auth.js}"></script>

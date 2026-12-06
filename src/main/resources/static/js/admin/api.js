@@ -479,14 +479,26 @@ const API = {
     },
 
     /**
-     * 관리자가 쓴 제목·본문으로 공지 알림을 탈퇴하지 않은 호스트 전원에게 발송한다. 이미 받은 호스트는 건너뛴다.
+     * 탈퇴하지 않은 호스트 전원에게 알림을 보낸다.
      *
-     * @returns {Promise<object>} {noticeId, createdCount, notificationSentAt}
+     * @param {object} notification {title, body, targetType, link}. targetType과 link는 null일 수 있다
+     * @returns {Promise<object>} {id, title, body, targetType, link, createdCount, adminName, createdAt}
      *
-     * 엔드포인트: POST /admin/notices/{noticeId}/notifications
+     * 엔드포인트: POST /admin/notifications
      */
-    async sendNoticeNotification(noticeId, title, body) {
-        return this.post(`/notices/${encodeURIComponent(noticeId)}/notifications`, {title, body});
+    async sendNotification(notification) {
+        return this.post('/notifications', notification);
+    },
+
+    /**
+     * 알림 발송 이력을 최근에 보낸 순서로 조회한다.
+     *
+     * @returns {Promise<object>} {broadcasts, currentPage, pageSize, totalCount, totalPages}
+     *
+     * 엔드포인트: GET /admin/notifications
+     */
+    async getNotificationBroadcasts(page = 1) {
+        return this.get('/notifications', {page});
     },
 
     /**

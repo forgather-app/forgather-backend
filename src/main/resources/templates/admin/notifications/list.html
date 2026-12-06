@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>알림 발송 - Forgather Admin</title>
+    <link rel="stylesheet" th:href="@{/css/admin/tailwind-output.css}">
+    <link rel="stylesheet" th:href="@{/css/admin/common.css}">
+    <link rel="stylesheet" th:href="@{/css/admin/notices.css}">
+</head>
+<body class="bg-bg-color min-h-screen flex flex-col font-sans">
+    <header th:replace="~{admin/layout/fragments :: header(currentPage='notifications')}"></header>
+    <main class="flex-1 py-xl px-md">
+        <div class="max-w-7xl mx-auto">
+            <div class="mb-xl pb-lg border-b border-border-color">
+                <h2 class="text-3xl font-bold text-text-primary mb-xs">알림 발송</h2>
+                <p class="text-text-secondary">탈퇴하지 않은 호스트 전원에게 알림을 보내고, 보낸 이력을 확인합니다.</p>
+            </div>
+
+            <section class="bg-surface rounded-lg shadow-md p-lg mb-xl" aria-labelledby="sendSectionTitle">
+                <h3 id="sendSectionTitle" class="text-xl font-semibold mb-lg">새 알림</h3>
+                <form id="notificationForm" novalidate>
+                    <label for="notificationTitle" class="block font-medium mb-sm">알림 제목</label>
+                    <input id="notificationTitle" name="title" type="text" required aria-describedby="notificationTitleHelp" class="w-full px-md py-2.5 border border-border-color rounded-lg focus:ring-2 focus:ring-primary">
+                    <p id="notificationTitleHelp" class="text-sm text-text-secondary mt-xs mb-lg">
+                        <span id="notificationTitleCount" aria-live="polite">0/100</span>
+                        <span id="notificationTitleWarning" class="notice-limit-warning" role="alert" hidden>알림 제목은 100자 이하로 입력해주세요.</span>
+                    </p>
+                    <label for="notificationBody" class="block font-medium mb-sm">알림 본문</label>
+                    <textarea id="notificationBody" name="body" required rows="4" placeholder="예: 12월 10일 새벽 2시부터 4시까지 점검으로 서비스를 이용할 수 없어요." aria-describedby="notificationBodyGuide notificationBodyHelp" class="w-full px-md py-md border border-border-color rounded-lg focus:ring-2 focus:ring-primary"></textarea>
+                    <p id="notificationBodyGuide" class="text-sm text-text-secondary mt-xs">알림을 눌러 보지 않아도 내용을 알 수 있도록 핵심을 요약해 주세요. 목록에서는 앞부분만 보일 수 있으니 중요한 내용을 앞 40~80자 안에 써 주세요.</p>
+                    <p id="notificationBodyHelp" class="text-sm text-text-secondary mt-xs mb-lg">
+                        <span id="notificationBodyCount" aria-live="polite">0/500</span>
+                        <span id="notificationBodyWarning" class="notice-limit-warning" role="alert" hidden>알림 본문은 500자 이하로 입력해주세요.</span>
+                    </p>
+                    <label for="notificationTargetType" class="block font-medium mb-sm">분류 <span class="text-sm font-normal text-text-secondary">(선택)</span></label>
+                    <select id="notificationTargetType" name="targetType" aria-describedby="notificationTargetTypeHelp" class="w-full px-md py-2.5 border border-border-color rounded-lg bg-surface focus:ring-2 focus:ring-primary">
+                        <option value="">선택 안 함</option>
+                        <option value="NOTICE">공지</option>
+                        <option value="SPACE">스페이스</option>
+                        <option value="GUEST_BOOK">방명록</option>
+                        <option value="EXTERNAL">외부 페이지</option>
+                    </select>
+                    <p id="notificationTargetTypeHelp" class="text-sm text-text-secondary mt-xs mb-lg">알림이 무엇에 관한 것인지 나타냅니다. 이동할 곳은 아래 링크로 정합니다.</p>
+                    <label for="notificationLink" class="block font-medium mb-sm">링크 <span class="text-sm font-normal text-text-secondary">(선택)</span></label>
+                    <input id="notificationLink" name="link" type="text" inputmode="url" autocomplete="off" placeholder="예: https://forgather.app/notices/7" aria-describedby="notificationLinkHelp" class="w-full px-md py-2.5 border border-border-color rounded-lg focus:ring-2 focus:ring-primary">
+                    <p id="notificationLinkHelp" class="text-sm text-text-secondary mt-xs mb-lg">
+                        <span>알림을 눌렀을 때 이동할 주소입니다. 서비스 안의 화면이든 외부 페이지든 https://로 시작하는 전체 주소를 입력합니다. 비워 두면 이동하지 않습니다.</span>
+                        <span id="notificationLinkWarning" class="notice-limit-warning block" role="alert" hidden></span>
+                    </p>
+                    <p id="formError" role="alert" class="text-danger mb-md" hidden></p>
+                    <div class="flex justify-end">
+                        <button id="openConfirmBtn" type="submit" class="px-lg py-2.5 min-h-[44px] bg-primary text-white rounded-lg hover:bg-primary-hover cursor-pointer focus:ring-2 focus:ring-primary focus:ring-offset-2">발송</button>
+                    </div>
+                </form>
+            </section>
+
+            <section aria-labelledby="historySectionTitle">
+                <div class="flex flex-wrap items-center justify-between gap-md mb-lg">
+                    <h3 id="historySectionTitle" class="text-xl font-semibold">발송 이력</h3>
+                    <p id="totalCountInfo" class="text-sm text-text-secondary" aria-live="polite"></p>
+                </div>
+                <p id="listLoading" role="status" class="text-text-secondary mb-md" hidden>발송 이력을 불러오는 중...</p>
+                <div id="listError" role="alert" class="p-lg mb-lg bg-danger/10 text-danger rounded-lg" hidden>
+                    <p id="listErrorMessage"></p>
+                    <button id="retryListBtn" type="button" class="min-h-[44px] underline cursor-pointer">다시 시도</button>
+                </div>
+                <div class="bg-surface rounded-lg shadow-md overflow-hidden">
+                    <table class="w-full table-fixed">
+                        <caption class="sr-only">알림 발송 이력</caption>
+                        <thead><tr class="bg-neutral-100 border-b border-border-color">
+                            <th scope="col" class="px-lg py-md text-left text-sm w-48">발송 시각</th>
+                            <th scope="col" class="px-lg py-md text-left text-sm">제목과 본문</th>
+                            <th scope="col" class="px-lg py-md text-left text-sm w-28">분류</th>
+                            <th scope="col" class="px-lg py-md text-left text-sm w-56">링크</th>
+                            <th scope="col" class="px-lg py-md text-left text-sm w-28">발송 건수</th>
+                            <th scope="col" class="px-lg py-md text-left text-sm w-32">발송자</th>
+                        </tr></thead>
+                        <tbody id="broadcastsTableBody" class="divide-y divide-border-color"></tbody>
+                    </table>
+                    <p id="emptyMessage" class="p-lg text-center text-text-secondary" hidden>보낸 알림이 없습니다.</p>
+                </div>
+                <nav id="pagination" class="pagination" aria-label="발송 이력 페이지" style="display: none;"></nav>
+            </section>
+        </div>
+    </main>
+    <footer th:replace="~{admin/layout/fragments :: footer}"></footer>
+
+    <dialog id="confirmModal" class="notice-modal p-lg bg-surface rounded-lg shadow-lg" aria-labelledby="confirmModalTitle">
+        <h3 id="confirmModalTitle" class="text-xl font-semibold mb-lg">알림을 보낼까요?</h3>
+        <p class="text-sm text-text-secondary mb-lg">탈퇴하지 않은 호스트 전원에게 아래 내용으로 보냅니다. 보낸 알림은 취소할 수 없습니다.</p>
+        <dl class="mb-lg">
+            <dt class="text-sm text-text-secondary">제목</dt>
+            <dd id="confirmTitle" class="notice-text mb-md"></dd>
+            <dt class="text-sm text-text-secondary">본문</dt>
+            <dd id="confirmBody" class="notice-text mb-md"></dd>
+            <dt class="text-sm text-text-secondary">분류</dt>
+            <dd id="confirmTargetType" class="mb-md"></dd>
+            <dt class="text-sm text-text-secondary">링크</dt>
+            <dd id="confirmLink" class="notice-text"></dd>
+        </dl>
+        <p id="confirmError" role="alert" class="text-danger mb-md" hidden></p>
+        <div class="flex justify-end gap-sm">
+            <button id="cancelConfirmBtn" type="button" autofocus class="px-lg py-2.5 min-h-[44px] border border-border-color rounded-lg cursor-pointer">취소</button>
+            <button id="sendBtn" type="button" class="px-lg py-2.5 min-h-[44px] bg-primary text-white rounded-lg hover:bg-primary-hover cursor-pointer disabled:opacity-50">발송</button>
+        </div>
+    </dialog>
+    <div th:replace="~{admin/layout/fragments :: toast}"></div>
+    <script th:src="@{/js/admin/auth.js}"></script>
+    <script th:src="@{/js/admin/api.js}"></script>
+    <script th:src="@{/js/admin/pagination.js}"></script>
+    <script th:src="@{/js/admin/notifications.js}"></script>
+</body>
+</html>
