@@ -60,6 +60,13 @@
                     </a>
                 </li>
                 <li>
+                    <a th:href="@{/view/admin/notifications}"
+                       class="text-text-secondary hover:text-primary font-medium transition-colors duration-200 cursor-pointer px-sm py-xs rounded"
+                       th:classappend="${currentPage == 'notifications'} ? 'text-primary bg-neutral-100' : ''">
+                        알림
+                    </a>
+                </li>
+                <li>
                     <a th:href="@{/view/admin/pdf-export-failures}"
                        class="text-text-secondary hover:text-primary font-medium transition-colors duration-200 cursor-pointer px-sm py-xs rounded"
                        th:classappend="${currentPage == 'pdf-export-failures'} ? 'text-primary bg-neutral-100' : ''">

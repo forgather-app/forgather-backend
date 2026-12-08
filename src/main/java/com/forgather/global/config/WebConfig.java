@@ -102,6 +102,8 @@ public class WebConfig implements WebMvcConfigurer {
             .setViewName("admin/products/list");
         registry.addViewController("/view/admin/notices")
             .setViewName("admin/notices/list");
+        registry.addViewController("/view/admin/notifications")
+            .setViewName("admin/notifications/list");
         registry.addViewController("/view/admin/hosts")
             .setViewName("admin/hosts/list");
         registry.addViewController("/view/admin/security")

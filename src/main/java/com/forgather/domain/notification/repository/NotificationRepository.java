@@ -51,6 +51,7 @@ public interface NotificationRepository {
 
     /**
      * 탈퇴하지 않은 호스트 전원에게 같은 내용의 알림 행을 한 문장으로 만든다. dedupe_key는 prefix + host.id다.
+     * 대상 키(target_key)는 비워 두고 이동할 주소는 link에 넣는다.
      * 같은 키의 알림이 이미 있는 호스트는 NOT EXISTS로 건너뛴다. INSERT IGNORE는 FK 위반 같은 다른 오류까지 숨기므로 쓰지 않는다.
      * created_at·updated_at은 JPA가 쓰는 값과 시간대를 맞추기 위해 호출자가 넘긴다(MySQL NOW()는 세션 시간대 UTC).
      *
@@ -59,8 +60,8 @@ public interface NotificationRepository {
     @Modifying(flushAutomatically = true)
     @Query(value = """
         INSERT INTO notification
-            (host_id, type, title, body, target_type, target_key, dedupe_key, created_at, updated_at)
-        SELECT h.id, :type, :title, :body, :targetType, :targetKey, CONCAT(:dedupeKeyPrefix, h.id), :now, :now
+            (host_id, type, title, body, target_type, link, dedupe_key, created_at, updated_at)
+        SELECT h.id, :type, :title, :body, :targetType, :link, CONCAT(:dedupeKeyPrefix, h.id), :now, :now
         FROM host h
         WHERE h.deleted_at IS NULL
             AND NOT EXISTS (
@@ -74,7 +75,7 @@ public interface NotificationRepository {
         @Param("title") String title,
         @Param("body") String body,
         @Param("targetType") String targetType,
-        @Param("targetKey") String targetKey,
+        @Param("link") String link,
         @Param("dedupeKeyPrefix") String dedupeKeyPrefix,
         @Param("now") LocalDateTime now
     );

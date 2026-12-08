@@ -27,7 +27,7 @@ public class AdminNoticeService {
 
     /**
      * 공지를 등록한다. 등록만으로는 알림을 만들지 않는다.
-     * 공지 알림은 관리자가 고른 공지에 대해서만 수동으로 보낸다.
+     * 공지를 알리려면 관리자가 알림 발송 화면에서 알림을 따로 보낸다({@link AdminNotificationService}).
      */
     @Transactional
     public AdminNoticeDetailResponse create(RegisterNoticeRequest request) {

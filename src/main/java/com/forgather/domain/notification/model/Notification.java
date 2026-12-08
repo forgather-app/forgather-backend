@@ -53,6 +53,7 @@ public class Notification extends SoftDeleteEntity {
     private static final int TITLE_COLUMN_LENGTH = MAX_TITLE_LENGTH * 10;
     private static final int BODY_COLUMN_LENGTH = MAX_BODY_LENGTH * 10;
     private static final int MAX_DEDUPE_KEY_LENGTH = 255;
+    public static final int MAX_LINK_LENGTH = 1000;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -78,6 +79,13 @@ public class Notification extends SoftDeleteEntity {
 
     @Column(name = "target_key", length = NotificationTarget.MAX_KEY_LENGTH)
     private String targetKey;
+
+    /**
+     * 알림을 눌렀을 때 이동할 주소. https://로 시작하는 URL이며, 없으면 null이다.
+     * 관리자가 보내는 알림에만 채워진다. 형식은 요청 검증(400)이 맡고 여기서는 길이만 지킨다.
+     */
+    @Column(name = "link", length = MAX_LINK_LENGTH)
+    private String link;
 
     /**
      * 스케줄 생성 알림의 중복 실행 방지 키. DB UNIQUE로 같은 키의 두 번째 생성을 막는다.
@@ -124,12 +132,28 @@ public class Notification extends SoftDeleteEntity {
     /**
      * 제목·본문을 알림 저장 규칙(공백 금지, 표시 글자 수 상한)으로 검증한다.
      * 엔티티를 만들지 않고 여러 행을 한 번에 저장하는 경로(호스트 전원 알림)도 같은 규칙을 쓰기 위해 공개한다.
-     * 제목·본문은 서버가 템플릿으로 만드는 값이라 검증 실패는 서버 오류로 분류한다.
-     * 사용자가 자유 문구를 입력하는 경로가 생기면 그 경로에서 400으로 바꾼다.
+     * 검증 실패는 서버 오류로 분류한다. 템플릿으로 만든 값이거나, 관리자가 쓴 문구라면 요청 검증(400)을 이미 통과한 값이기 때문이다.
      */
     public static void validateContent(String title, String body) {
         validateTitle(title);
         validateBody(body);
+    }
+
+    /**
+     * 링크는 없어도 된다(null). 있으면 공백만일 수 없고 컬럼 길이를 넘을 수 없다.
+     * 형식은 요청 검증(400)을 통과한 값이므로 여기서의 실패는 서버 오류로 분류한다.
+     */
+    public static void validateLink(String link) {
+        if (link == null) {
+            return;
+        }
+        if (link.isBlank()) {
+            throw new BaseException("알림 링크는 공백만 입력할 수 없습니다.", HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        if (link.length() > MAX_LINK_LENGTH) {
+            throw new BaseException("알림 링크는 최대 %d자까지 가능합니다. link.length: %d"
+                .formatted(MAX_LINK_LENGTH, link.length()), HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
 
     private static void validateHost(Host host) {

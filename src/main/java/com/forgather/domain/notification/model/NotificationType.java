@@ -22,16 +22,37 @@ public enum NotificationType {
     GUEST_BOOK_CARD_WRITTEN("nickname"),
 
     /**
-     * 운영자가 고른 공지를 탈퇴하지 않은 호스트 전원에게 알린다. 공지 등록만으로는 보내지 않는다.
-     * 대상은 공지(공지 id)이고, 중복 방지 키 NOTICE:{noticeId}:{hostId}로 같은 공지를 두 번 만들지 않는다.
+     * 공지를 가리키는 알림. 대상은 공지(공지 id)이고 중복 방지 키는 NOTICE:{noticeId}:{hostId}다.
+     * 지금은 이 종류를 만드는 경로가 없다. 공지 등록만으로는 알림을 보내지 않고, 관리자가 보내는 알림은 ADMIN_MESSAGE로 저장한다.
+     * 공지를 삭제하면 이 종류의 알림을 알림함에서 숨기는 처리는 남아 있다.
      */
     NOTICE_PUBLISHED("noticeTitle"),
+
+    /**
+     * 관리자가 백오피스에서 제목·본문을 직접 써서 탈퇴하지 않은 호스트 전원에게 보낸다.
+     * 템플릿을 쓰지 않으므로 notification_template 시드 행이 없다. 중복 방지 키는 BROADCAST:{발송 이력 id}:{hostId}다.
+     */
+    ADMIN_MESSAGE(false),
     ;
 
     private final Set<String> variables;
+    private final boolean usesTemplate;
 
     NotificationType(String... variables) {
         this.variables = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(variables)));
+        this.usesTemplate = true;
+    }
+
+    NotificationType(boolean usesTemplate) {
+        this.variables = Collections.emptySet();
+        this.usesTemplate = usesTemplate;
+    }
+
+    /**
+     * 문구를 notification_template 테이블의 템플릿으로 만드는 종류인지 여부. false면 호출자가 문구를 직접 넘긴다.
+     */
+    public boolean usesTemplate() {
+        return usesTemplate;
     }
 
     /**

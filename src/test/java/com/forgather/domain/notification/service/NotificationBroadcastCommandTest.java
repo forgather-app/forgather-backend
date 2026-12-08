@@ -5,12 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
-import java.util.Map;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.forgather.domain.notification.model.NotificationTarget;
+import com.forgather.domain.notification.model.NotificationTargetType;
 import com.forgather.domain.notification.model.NotificationType;
 import com.forgather.fixture.NotificationBroadcastCommandFixture;
 import com.forgather.global.exception.BaseException;
@@ -18,26 +16,29 @@ import com.forgather.global.exception.BaseNullPointerException;
 
 class NotificationBroadcastCommandTest {
 
-    private static final Map<String, String> VARIABLES = Map.of("noticeTitle", "공지");
+    private static final String TITLE = "알림 제목";
+    private static final String BODY = "알림 본문";
 
     private NotificationBroadcastCommand createWithPrefix(String dedupeKeyPrefix) {
         return new NotificationBroadcastCommand(
-            NotificationType.NOTICE_PUBLISHED, NotificationTarget.notice(7L), dedupeKeyPrefix, VARIABLES);
+            NotificationType.ADMIN_MESSAGE, NotificationTargetType.NOTICE,
+            NotificationBroadcastCommandFixture.NOTIFICATION_LINK, dedupeKeyPrefix, TITLE, BODY);
     }
 
-    @DisplayName("공지 등록 알림 요청은 종류·대상·중복 방지 키 접두어·변수를 보관한다")
+    @DisplayName("호스트 전원 알림 요청은 종류·분류·링크·중복 방지 키 접두어·제목·본문을 보관한다")
     @Test
-    void createNoticeCommand() {
+    void createAdminCommand() {
         // when
-        NotificationBroadcastCommand command = NotificationBroadcastCommandFixture.createNoticeCommand(7L);
+        NotificationBroadcastCommand command = NotificationBroadcastCommandFixture.createAdminCommand(7L);
 
         // then
         assertAll(
-            () -> assertThat(command.type()).isEqualTo(NotificationType.NOTICE_PUBLISHED),
-            () -> assertThat(command.target()).isEqualTo(NotificationTarget.notice(7L)),
-            () -> assertThat(command.dedupeKeyPrefix()).isEqualTo("NOTICE:7:"),
-            () -> assertThat(command.variables())
-                .containsExactlyEntriesOf(Map.of("noticeTitle", NotificationBroadcastCommandFixture.NOTICE_TITLE))
+            () -> assertThat(command.type()).isEqualTo(NotificationType.ADMIN_MESSAGE),
+            () -> assertThat(command.targetType()).isEqualTo(NotificationTargetType.NOTICE),
+            () -> assertThat(command.link()).isEqualTo(NotificationBroadcastCommandFixture.NOTIFICATION_LINK),
+            () -> assertThat(command.dedupeKeyPrefix()).isEqualTo("BROADCAST:7:"),
+            () -> assertThat(command.title()).isEqualTo(NotificationBroadcastCommandFixture.NOTIFICATION_TITLE),
+            () -> assertThat(command.body()).isEqualTo(NotificationBroadcastCommandFixture.NOTIFICATION_BODY)
         );
     }
 
@@ -45,7 +46,7 @@ class NotificationBroadcastCommandTest {
     @Test
     void rejectNullType() {
         // when & then
-        assertThatThrownBy(() -> new NotificationBroadcastCommand(null, null, "NOTICE:7:", VARIABLES))
+        assertThatThrownBy(() -> new NotificationBroadcastCommand(null, null, null, "BROADCAST:7:", TITLE, BODY))
             .isInstanceOf(BaseNullPointerException.class)
             .hasMessageContaining("알림 종류는 null일 수 없습니다.");
     }
@@ -91,17 +92,17 @@ class NotificationBroadcastCommandTest {
             .hasMessageContaining("최대 236자까지 가능합니다.");
     }
 
-    @DisplayName("대상 없이 요청을 만들 수 있고 변수를 null로 넘기면 빈 Map으로 보관한다")
+    @DisplayName("분류와 링크 없이 요청을 만들 수 있다")
     @Test
-    void allowNullTargetAndDefaultVariables() {
+    void allowNullTargetTypeAndLink() {
         // when
         NotificationBroadcastCommand command =
-            new NotificationBroadcastCommand(NotificationType.NOTICE_PUBLISHED, null, "NOTICE:7:", null);
+            new NotificationBroadcastCommand(NotificationType.ADMIN_MESSAGE, null, null, "BROADCAST:7:", TITLE, BODY);
 
         // then
         assertAll(
-            () -> assertThat(command.target()).isNull(),
-            () -> assertThat(command.variables()).isEmpty()
+            () -> assertThat(command.targetType()).isNull(),
+            () -> assertThat(command.link()).isNull()
         );
     }
 }

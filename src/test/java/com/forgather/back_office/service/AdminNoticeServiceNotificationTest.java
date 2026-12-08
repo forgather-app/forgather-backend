@@ -8,7 +8,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
@@ -19,14 +18,12 @@ import com.forgather.back_office.dto.UpdateNoticeRequest;
 import com.forgather.container.TestOnContainer;
 import com.forgather.domain.host.model.Host;
 import com.forgather.domain.host.repository.HostRepository;
-import com.forgather.domain.notification.event.NotificationBroadcastRequestedEvent;
 import com.forgather.fixture.HostFixture;
-import com.forgather.fixture.NotificationBroadcastCommandFixture;
 import com.forgather.global.exception.NotFoundException;
 
 /**
  * 공지 등록·수정이 알림을 만들지 않고, 공지 삭제 트랜잭션이 커밋된 뒤 그 공지의 알림이 숨겨지는지 검증한다.
- * 공지 알림은 관리자가 고른 공지에만 수동으로 보내므로, 보낸 상태는 전원 알림 이벤트를 직접 발행해 만든다.
+ * 공지를 가리키는 알림이 있는 상태는 알림 행을 직접 넣어 만든다.
  * 커밋 이후 동작을 봐야 하므로 @Transactional 대신 cleanup.sql로 격리하고, 행은 SQL로 확인한다.
  */
 @ActiveProfiles("test")
@@ -43,9 +40,6 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
     private HostRepository hostRepository;
 
     @Autowired
-    private ApplicationEventPublisher eventPublisher;
-
-    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     private AdminNoticeDetailResponse createNotice(String title) {
@@ -53,11 +47,18 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
     }
 
     /**
-     * 관리자가 고른 공지의 알림을 보낸 상태를 만든다. 트랜잭션 밖에서 발행하므로 리스너가 즉시 알림을 만든다.
+     * 탈퇴하지 않은 호스트마다 이 공지를 가리키는 알림이 한 건씩 있는 상태를 만든다.
+     * 공지를 가리키는 알림을 만드는 운영 경로가 지금은 없으므로 행을 직접 넣는다.
      */
     private void sendNoticeNotification(Long noticeId) {
-        eventPublisher.publishEvent(new NotificationBroadcastRequestedEvent(
-            NotificationBroadcastCommandFixture.createNoticeCommand(noticeId)));
+        jdbcTemplate.update("""
+            INSERT INTO notification
+                (host_id, type, title, body, target_type, target_key, dedupe_key, created_at, updated_at)
+            SELECT h.id, 'NOTICE_PUBLISHED', '공지 알림', '공지 알림 본문', 'NOTICE', ?, CONCAT('NOTICE:', ?, ':', h.id),
+                NOW(), NOW()
+            FROM host h
+            WHERE h.deleted_at IS NULL
+            """, String.valueOf(noticeId), noticeId);
     }
 
     private Host saveHost() {

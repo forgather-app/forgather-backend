@@ -1,31 +1,31 @@
 package com.forgather.domain.notification.service;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import org.springframework.http.HttpStatus;
 
-import com.forgather.domain.notification.model.NotificationTarget;
+import com.forgather.domain.notification.model.NotificationTargetType;
 import com.forgather.domain.notification.model.NotificationType;
 import com.forgather.global.exception.BaseException;
 import com.forgather.global.exception.BaseNullPointerException;
 
 /**
  * 탈퇴하지 않은 호스트 전원에게 같은 내용의 알림을 만드는 요청.
- * 기능 도메인이 {@link com.forgather.domain.notification.event.NotificationBroadcastRequestedEvent}에 담아 발행한다.
+ * 호출자가 {@link NotificationService#createForAllActiveHosts(NotificationBroadcastCommand)}에 직접 넘긴다.
  * 수신자를 담지 않고 SQL이 호스트를 고르므로, 재실행 시 중복을 막는 dedupeKeyPrefix가 필수다. 최종 키는 prefix + hostId다.
  *
  * @param type            알림 종류
- * @param target          탭 시 이동할 대상. 없으면 null
- * @param dedupeKeyPrefix 중복 방지 키 접두어. 예: "NOTICE:7:"
- * @param variables       템플릿 변수 이름과 값. 없으면 빈 Map
+ * @param targetType      알림 분류. 없으면 null
+ * @param link            탭 시 이동할 주소. 없으면 null
+ * @param dedupeKeyPrefix 중복 방지 키 접두어. 예: "BROADCAST:7:"
+ * @param title           알림 제목. 템플릿을 거치지 않고 호출자가 정한 문구를 그대로 저장한다
+ * @param body            알림 본문
  */
 public record NotificationBroadcastCommand(
     NotificationType type,
-    NotificationTarget target,
+    NotificationTargetType targetType,
+    String link,
     String dedupeKeyPrefix,
-    Map<String, String> variables
+    String title,
+    String body
 ) {
 
     /**
@@ -34,14 +34,14 @@ public record NotificationBroadcastCommand(
     public static final int MAX_DEDUPE_KEY_PREFIX_LENGTH = 236;
 
     /**
-     * 변수 값의 null은 기능 트랜잭션을 롤백시키지 않도록 렌더링 단계에서 거른다.
+     * 제목·본문·링크는 여기서 검사하지 않는다. 저장 직전에 알림 저장 규칙({@code Notification.validateContent},
+     * {@code Notification.validateLink})으로 검증한다.
      */
     public NotificationBroadcastCommand {
         if (type == null) {
             throw new BaseNullPointerException("알림 종류는 null일 수 없습니다.");
         }
         validateDedupeKeyPrefix(dedupeKeyPrefix);
-        variables = variables == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(variables));
     }
 
     private static void validateDedupeKeyPrefix(String dedupeKeyPrefix) {

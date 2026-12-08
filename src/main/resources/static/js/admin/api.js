@@ -479,6 +479,29 @@ const API = {
     },
 
     /**
+     * 탈퇴하지 않은 호스트 전원에게 알림을 보낸다.
+     *
+     * @param {object} notification {title, body, targetType, link}. targetType과 link는 null일 수 있다
+     * @returns {Promise<object>} {id, title, body, targetType, link, createdCount, adminName, createdAt}
+     *
+     * 엔드포인트: POST /admin/notifications
+     */
+    async sendNotification(notification) {
+        return this.post('/notifications', notification);
+    },
+
+    /**
+     * 알림 발송 이력을 최근에 보낸 순서로 조회한다.
+     *
+     * @returns {Promise<object>} {broadcasts, currentPage, pageSize, totalCount, totalPages}
+     *
+     * 엔드포인트: GET /admin/notifications
+     */
+    async getNotificationBroadcasts(page = 1) {
+        return this.get('/notifications', {page});
+    },
+
+    /**
      * 보안 모니터링 요약 데이터 조회 API
      *
      * @returns {Promise<object>} 보안 요약 응답 (SecuritySummaryResponse)

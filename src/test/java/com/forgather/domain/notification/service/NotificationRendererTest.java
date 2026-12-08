@@ -49,11 +49,11 @@ class NotificationRendererTest extends TestOnContainer {
     /**
      * 새 종류를 추가하면서 시드 마이그레이션을 빠뜨리면 그 종류의 알림 생성이 모두 실패한다. 이를 PR 단계에서 잡는다.
      */
-    @DisplayName("모든 알림 종류에 템플릿 시드 행이 있다")
+    @DisplayName("템플릿을 쓰는 모든 알림 종류에 템플릿 시드 행이 있다")
     @Test
     void everyTypeHasTemplate() {
         // when & then
-        assertThat(Arrays.stream(NotificationType.values()))
+        assertThat(Arrays.stream(NotificationType.values()).filter(NotificationType::usesTemplate))
             .allSatisfy(type -> assertThat(notificationTemplateRepository.findByTypeAndDeletedAtIsNull(type))
                 .as("notification_template 시드가 없는 종류: %s", type)
                 .isPresent());
