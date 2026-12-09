@@ -10,9 +10,12 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.forgather.domain.host.model.Host;
@@ -47,6 +50,9 @@ class HostProfileAcceptanceTest extends AcceptanceTest {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUpMockMvc() {
@@ -286,9 +292,10 @@ class HostProfileAcceptanceTest extends AcceptanceTest {
             .statusCode(HttpStatus.BAD_REQUEST.value());
     }
 
-    @DisplayName("닉네임이 20자를 초과하면 프로필 수정에 실패한다")
-    @Test
-    void rejectUpdateWhenNicknameTooLong() {
+    @DisplayName("닉네임이 18자를 초과하면 프로필 수정에 실패한다")
+    @ValueSource(strings = {"가", "🧑‍🧑‍🧒‍🧒"})
+    @ParameterizedTest
+    void rejectUpdateWhenNicknameTooLong(String character) {
         // given
         Host host = saveHostWithProfile();
         String token = jwtTokenProvider.generateAccessToken(host.getId());
@@ -298,25 +305,25 @@ class HostProfileAcceptanceTest extends AcceptanceTest {
             .postProcessors(withAccessToken(token))
             .contentType(ContentType.JSON)
             .accept(ContentType.JSON)
-            .body(Map.of("nickname", "가".repeat(21)))
+            .body(Map.of("nickname", character.repeat(19)))
             .when()
             .patch("/hosts/me/profile")
             .then()
             .statusCode(HttpStatus.BAD_REQUEST.value())
-            .body("code", org.hamcrest.Matchers.equalTo("VALIDATION_FAILED"));
+            .body("code", equalTo(ResponseCode.VALIDATION_FAILED.name()));
 
         // then
         Host savedHost = hostRepository.getByIdOrThrow(host.getId());
         assertThat(savedHost.getNickname()).isEqualTo("포스티");
     }
 
-    @DisplayName("이모지 닉네임은 보이는 글자 수 20자까지 실제 DB에 저장된다")
+    @DisplayName("18자 이모지 닉네임을 DB에 저장한다")
     @Test
     void updateProfileWithEmojiNickname() {
         // given
         Host host = hostRepository.save(HostFixture.createHost());
         String token = jwtTokenProvider.generateAccessToken(host.getId());
-        String emojiNickname = "🧑‍🧑‍🧒‍🧒".repeat(20);
+        String emojiNickname = "🧑‍🧑‍🧒‍🧒".repeat(18);
 
         // when
         RestAssuredMockMvc.given()
@@ -332,6 +339,71 @@ class HostProfileAcceptanceTest extends AcceptanceTest {
         // then
         Host savedHost = hostRepository.getByIdOrThrow(host.getId());
         assertThat(savedHost.getNickname()).isEqualTo(emojiNickname);
+    }
+
+    @DisplayName("닉네임을 생략하거나 null로 보내고 한 줄 소개를 수정하면 기존 20자 닉네임을 유지한다")
+    @ValueSource(booleans = {false, true})
+    @ParameterizedTest
+    void updateIntroductionPreservingLegacyNickname(boolean isExplicitNull) {
+        // given
+        Host host = saveHostWithProfile();
+        String nickname = "가".repeat(20);
+        jdbcTemplate.update("UPDATE host SET nickname = ? WHERE id = ?", nickname, host.getId());
+        String token = jwtTokenProvider.generateAccessToken(host.getId());
+        String introduction = "새 한 줄 소개";
+        Map<String, Object> request = new HashMap<>();
+        request.put("introduction", introduction);
+        if (isExplicitNull) {
+            request.put("nickname", null);
+        }
+
+        // when
+        RestAssuredMockMvc.given()
+            .postProcessors(withAccessToken(token))
+            .contentType(ContentType.JSON)
+            .accept(ContentType.JSON)
+            .body(request)
+            .when()
+            .patch("/hosts/me/profile")
+            .then()
+            .statusCode(HttpStatus.OK.value());
+
+        // then
+        Host savedHost = hostRepository.getByIdOrThrow(host.getId());
+        assertAll(
+            () -> assertThat(savedHost.getNickname()).isEqualTo(nickname),
+            () -> assertThat(savedHost.getIntroduction()).isEqualTo(introduction)
+        );
+    }
+
+    @DisplayName("기존 20자 닉네임을 다시 보내면 프로필 수정에 실패하고 기존 프로필을 유지한다")
+    @Test
+    void rejectUpdateWhenResubmittingLegacyNickname() {
+        // given
+        Host host = saveHostWithProfile();
+        String nickname = "가".repeat(20);
+        String originalIntroduction = host.getIntroduction();
+        jdbcTemplate.update("UPDATE host SET nickname = ? WHERE id = ?", nickname, host.getId());
+        String token = jwtTokenProvider.generateAccessToken(host.getId());
+
+        // when
+        RestAssuredMockMvc.given()
+            .postProcessors(withAccessToken(token))
+            .contentType(ContentType.JSON)
+            .accept(ContentType.JSON)
+            .body(Map.of("nickname", nickname, "introduction", "새 한 줄 소개"))
+            .when()
+            .patch("/hosts/me/profile")
+            .then()
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("code", equalTo(ResponseCode.VALIDATION_FAILED.name()));
+
+        // then
+        Host savedHost = hostRepository.getByIdOrThrow(host.getId());
+        assertAll(
+            () -> assertThat(savedHost.getNickname()).isEqualTo(nickname),
+            () -> assertThat(savedHost.getIntroduction()).isEqualTo(originalIntroduction)
+        );
     }
 
     @DisplayName("로그인하지 않으면 프로필을 수정할 수 없다")
