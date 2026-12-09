@@ -243,8 +243,7 @@
                 </div>
             </div>
 
-            <!-- 모달 푸터 (닫기 + 게스트 페이지 이동 버튼) -->
-            <div class="p-lg border-t border-border-color flex justify-end gap-3">
+            <div class="p-lg border-t border-border-color flex flex-wrap justify-end gap-3">
                 <button id="closeModalFooterBtn"
                         class="min-h-[44px] px-lg py-2.5 text-sm font-medium text-text-secondary
                                bg-surface border border-border-color rounded-lg
@@ -253,6 +252,13 @@
                                focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
                     닫기
                 </button>
+                <a id="viewGuestBooksLink" th:href="@{/view/admin/guestbooks}" style="display: none;"
+                   class="min-h-[44px] items-center justify-center px-lg py-2.5 text-sm font-semibold text-white
+                          bg-primary rounded-lg hover:bg-primary-hover active:scale-[0.98]
+                          transition-all duration-200 cursor-pointer focus-visible:outline-none
+                          focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                    방명록 조회
+                </a>
                 <button id="visitSpaceBtn"
                         class="min-w-[150px] min-h-[44px] px-lg py-3 text-sm font-semibold text-white bg-cta rounded-lg
                                hover:bg-cta-hover active:scale-[0.98]

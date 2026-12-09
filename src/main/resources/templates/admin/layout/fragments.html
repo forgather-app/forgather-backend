@@ -32,6 +32,13 @@
                     </a>
                 </li>
                 <li>
+                    <a th:href="@{/view/admin/guestbooks}"
+                       class="text-text-secondary hover:text-primary font-medium transition-colors duration-200 cursor-pointer px-sm py-xs rounded"
+                       th:classappend="${currentPage == 'guestbooks'} ? 'text-primary bg-neutral-100' : ''">
+                        방명록
+                    </a>
+                </li>
+                <li>
                     <a th:href="@{/view/admin/hosts}"
                        class="text-text-secondary hover:text-primary font-medium transition-colors duration-200 cursor-pointer px-sm py-xs rounded"
                        th:classappend="${currentPage == 'hosts'} ? 'text-primary bg-neutral-100' : ''">
