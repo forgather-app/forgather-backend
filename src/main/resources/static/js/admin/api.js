@@ -474,8 +474,8 @@ const API = {
         return this.delete(`/notices/${encodeURIComponent(noticeId)}`);
     },
 
-    async createNotice(title, body) {
-        return this.post('/notices', {title, body});
+    async createNotice(title, body, isImportant) {
+        return this.post('/notices', {title, body, isImportant});
     },
 
     /**
