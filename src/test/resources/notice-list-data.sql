@@ -19,3 +19,5 @@ VALUES
 
 INSERT INTO notice (id, title, body, created_at, updated_at, deleted_at)
 VALUES (17, '삭제 공지', '삭제 본문', '2026-01-22 00:00:00', '2026-01-22 00:00:00', '2026-01-23 00:00:00');
+
+UPDATE notice SET is_important = 1 WHERE id = 16;

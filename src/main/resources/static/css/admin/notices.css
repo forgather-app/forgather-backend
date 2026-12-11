@@ -39,3 +39,20 @@
     outline: 2px solid var(--primary-color);
     outline-offset: var(--spacing-xs);
 }
+
+.notice-important-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-right: var(--spacing-sm);
+    padding: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    border-radius: 9999px;
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.notice-important-badge[hidden] {
+    display: none;
+}

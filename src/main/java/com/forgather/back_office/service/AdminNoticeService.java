@@ -40,7 +40,8 @@ public class AdminNoticeService {
         Notice notice = noticeRepository.getByIdAndDeletedAtIsNullOrThrow(noticeId);
         String title = request.title() != null ? request.title() : notice.getTitle();
         String body = request.body() != null ? request.body() : notice.getBody();
-        notice.update(title, body);
+        boolean isImportant = request.isImportant() != null ? request.isImportant() : notice.isImportant();
+        notice.update(title, body, isImportant);
         return AdminNoticeDetailResponse.from(notice);
     }
 

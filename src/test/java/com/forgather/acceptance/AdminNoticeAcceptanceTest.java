@@ -79,7 +79,7 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
 
         // when
         ValidatableMockMvcResponse creation = givenWithSession().contentType(ContentType.JSON)
-            .body(new RegisterNoticeRequest("새 공지", body)).post("/admin/notices").then().statusCode(201);
+            .body(new RegisterNoticeRequest("새 공지", body, null)).post("/admin/notices").then().statusCode(201);
         AdminNoticeDetailResponse created = creation.extract().as(AdminNoticeDetailResponse.class);
         AdminNoticeResponse list = givenWithSession().queryParam("page", 1).get("/admin/notices")
             .then().statusCode(200).extract().as(AdminNoticeResponse.class);
@@ -104,13 +104,76 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
         );
     }
 
+    @DisplayName("중요 공지로 등록하면 목록 순서를 바꾸지 않고 관리자와 공개 목록 및 상세에 중요 여부를 반환한다")
+    @Test
+    void createImportantNotice() {
+        // given
+        givenWithSession().contentType(ContentType.JSON)
+            .body(Map.of("title", "이전 중요 공지", "body", "본문", "isImportant", true))
+            .post("/admin/notices").then().statusCode(201);
+        givenWithSession().contentType(ContentType.JSON).body(Map.of("title", "일반 공지", "body", "본문"))
+            .post("/admin/notices").then().statusCode(201);
+
+        // when
+        AdminNoticeDetailResponse created = givenWithSession().contentType(ContentType.JSON)
+            .body(Map.of("title", "점검 공지", "body", "본문", "isImportant", true))
+            .post("/admin/notices").then().statusCode(201).extract().as(AdminNoticeDetailResponse.class);
+        JsonPath adminList = givenWithSession().get("/admin/notices").then().statusCode(200)
+            .extract().jsonPath();
+        JsonPath adminDetail = givenWithSession().get("/admin/notices/{id}", created.id())
+            .then().statusCode(200).extract().jsonPath();
+        JsonPath publicList = RestAssuredMockMvc.given().get("/notices").then().statusCode(200)
+            .extract().jsonPath();
+        JsonPath publicDetail = RestAssuredMockMvc.given().get("/notices/{id}", created.id())
+            .then().statusCode(200).extract().jsonPath();
+
+        // then
+        assertAll(
+            () -> assertThat(created.isImportant()).isTrue(),
+            () -> assertThat(adminList.getList("notices.title", String.class))
+                .containsExactly("점검 공지", "일반 공지", "이전 중요 공지"),
+            () -> assertThat(adminList.getList("notices.isImportant", Boolean.class))
+                .containsExactly(true, false, true),
+            () -> assertThat(publicList.getList("data.notices.title", String.class))
+                .containsExactly("점검 공지", "일반 공지", "이전 중요 공지"),
+            () -> assertThat(adminDetail.getBoolean("isImportant")).isTrue(),
+            () -> assertThat(publicList.getList("data.notices.isImportant", Boolean.class))
+                .containsExactly(true, false, true),
+            () -> assertThat(publicDetail.getBoolean("data.isImportant")).isTrue()
+        );
+    }
+
+    @DisplayName("중요 여부가 null이거나 생략된 등록 요청은 중요 공지가 아닌 공지로 등록한다")
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("requestsWithoutImportance")
+    void createNoticeWithoutImportance(String request) {
+        // given
+        // when
+        AdminNoticeDetailResponse created = givenWithSession().contentType(ContentType.JSON).body(request)
+            .post("/admin/notices").then().statusCode(201).extract().as(AdminNoticeDetailResponse.class);
+
+        // then
+        Notice persisted = noticeRepository.getByIdAndDeletedAtIsNullOrThrow(created.id());
+        assertAll(
+            () -> assertThat(created.isImportant()).isFalse(),
+            () -> assertThat(persisted.isImportant()).isFalse()
+        );
+    }
+
+    static Stream<Arguments> requestsWithoutImportance() {
+        return Stream.of(
+            Arguments.of("{\"title\":\"제목\",\"body\":\"본문\"}"),
+            Arguments.of("{\"title\":\"제목\",\"body\":\"본문\",\"isImportant\":null}")
+        );
+    }
+
     @DisplayName("관리자 공지 목록은 API로 전달한 페이지 크기와 정렬을 적용한다")
     @Test
     void getNoticesWithRequestedPagination() {
         // given
         for (String title : new String[]{"다", "가", "나"}) {
             givenWithSession().contentType(ContentType.JSON)
-                .body(new RegisterNoticeRequest(title, "본문"))
+                .body(new RegisterNoticeRequest(title, "본문", null))
                 .post("/admin/notices").then().statusCode(201);
         }
 
@@ -160,7 +223,7 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
     void acceptMaximumRequest(String title, String body) {
         // given
         // when & then
-        givenWithSession().contentType(ContentType.JSON).body(new RegisterNoticeRequest(title, body))
+        givenWithSession().contentType(ContentType.JSON).body(new RegisterNoticeRequest(title, body, null))
             .post("/admin/notices").then().statusCode(201);
     }
 
@@ -175,7 +238,7 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
     void rejectUnauthorizedRequest(String method, String path, String authentication) {
         // given
         MockMvcRequestSpecification request = RestAssuredMockMvc.given().contentType(ContentType.JSON)
-            .body(new RegisterNoticeRequest("제목", "본문"));
+            .body(new RegisterNoticeRequest("제목", "본문", null));
         if (authentication.equals("invalid")) {
             request.postProcessors(withCookie(SESSION_COOKIE_NAME, "invalid-session"));
         } else if (authentication.equals("host")) {
@@ -230,7 +293,7 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
         // then
         assertAll(
             () -> assertThat(response.extract().jsonPath().getMap("").keySet())
-                .containsExactlyInAnyOrder("id", "title", "body", "createdAt"),
+                .containsExactlyInAnyOrder("id", "title", "body", "isImportant", "createdAt"),
             () -> assertThat(updated.id()).isEqualTo(older.getId()),
             () -> assertThat(updated.title()).isEqualTo(title),
             () -> assertThat(updated.body()).isEqualTo(body),
@@ -333,6 +396,40 @@ class AdminNoticeAcceptanceTest extends AcceptanceTest {
             Arguments.of("{\"title\":\"새 제목\",\"body\":null}", "새 제목", "원래 본문"),
             Arguments.of("{\"title\":null,\"body\":\"새 본문\"}", "원래 제목", "새 본문"),
             Arguments.of("{\"title\":null,\"body\":null}", "원래 제목", "원래 본문")
+        );
+    }
+
+    @DisplayName("수정 요청의 중요 여부로 지정하거나 해제하고, null이거나 생략하면 기존 값을 유지한다")
+    @ParameterizedTest(name = "[{index}] 기존: {0}, 요청: {1}")
+    @MethodSource("importanceUpdateRequests")
+    void updateNoticeImportance(boolean before, String request, boolean expected, String expectedTitle) {
+        // given
+        Notice notice = noticeRepository.save(new Notice("원래 제목", "원래 본문", before));
+
+        // when
+        AdminNoticeDetailResponse response = givenWithSession().contentType(ContentType.JSON)
+            .body(request).put("/admin/notices/{id}", notice.getId())
+            .then().statusCode(200).extract().as(AdminNoticeDetailResponse.class);
+
+        // then
+        Notice persisted = noticeRepository.getByIdAndDeletedAtIsNullOrThrow(notice.getId());
+        assertAll(
+            () -> assertThat(response.isImportant()).isEqualTo(expected),
+            () -> assertThat(persisted.isImportant()).isEqualTo(expected),
+            () -> assertThat(persisted.getTitle()).isEqualTo(expectedTitle),
+            () -> assertThat(persisted.getBody()).isEqualTo("원래 본문")
+        );
+    }
+
+    static Stream<Arguments> importanceUpdateRequests() {
+        return Stream.of(
+            Arguments.of(false, "{\"isImportant\":true}", true, "원래 제목"),
+            Arguments.of(true, "{\"isImportant\":false}", false, "원래 제목"),
+            Arguments.of(false, "{\"title\":\"새 제목\",\"isImportant\":true}", true, "새 제목"),
+            Arguments.of(true, "{}", true, "원래 제목"),
+            Arguments.of(true, "{\"isImportant\":null}", true, "원래 제목"),
+            Arguments.of(true, "{\"title\":\"새 제목\"}", true, "새 제목"),
+            Arguments.of(false, "{\"title\":\"새 제목\"}", false, "새 제목")
         );
     }
 

@@ -75,7 +75,7 @@ class NotificationTriggerAcceptanceTest extends AcceptanceTest {
         return RestAssuredMockMvc.given()
             .postProcessors(withCookie(SESSION_COOKIE_NAME, adminSessionId))
             .contentType(ContentType.JSON)
-            .body(new RegisterNoticeRequest(title, "공지 본문"))
+            .body(new RegisterNoticeRequest(title, "공지 본문", null))
             .when()
             .post("/admin/notices")
             .then()

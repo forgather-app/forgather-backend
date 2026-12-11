@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const submitButton = element('submitNoticeBtn');
     const titleInput = element('noticeTitle');
     const bodyInput = element('noticeBody');
+    const importantInput = element('noticeImportant');
     const textSegmenter = new Intl.Segmenter('ko', {granularity: 'grapheme'});
     let currentPage = 1;
     let listRequest = 0;
@@ -93,7 +94,13 @@ document.addEventListener('DOMContentLoaded', function () {
             button.type = 'button';
             button.className = 'notice-title-button notice-text';
             button.dataset.noticeId = notice.id;
-            button.textContent = notice.title;
+            if (notice.isImportant) {
+                const badge = document.createElement('span');
+                badge.className = 'notice-important-badge';
+                badge.textContent = '중요';
+                button.appendChild(badge);
+            }
+            button.append(notice.title);
             titleCell.appendChild(button);
             const dateCell = document.createElement('td');
             dateCell.className = 'px-lg py-md text-sm text-text-secondary';
@@ -144,6 +151,7 @@ document.addEventListener('DOMContentLoaded', function () {
         submitButton.disabled = isBusy;
         titleInput.disabled = isBusy;
         bodyInput.disabled = isBusy;
+        importantInput.disabled = isBusy;
         ['openCreateBtn', 'retryListBtn', 'retryDetailBtn'].forEach(id => {
             element(id).disabled = isBusy;
         });
@@ -160,8 +168,13 @@ document.addEventListener('DOMContentLoaded', function () {
         form.reset();
         titleInput.value = notice ? notice.title : '';
         bodyInput.value = notice ? notice.body : '';
+        importantInput.checked = notice ? notice.isImportant : false;
         // 입력 요소가 줄바꿈을 정리한 뒤의 값을 기준으로 사용자 변경을 비교한다.
-        initialFormValues = {title: titleInput.value, body: bodyInput.value};
+        initialFormValues = {
+            title: titleInput.value,
+            body: bodyInput.value,
+            isImportant: importantInput.checked
+        };
         const label = notice ? '공지 수정' : '공지 작성';
         element('createModalTitle').textContent = label;
         element('closeNoticeFormBtn').setAttribute('aria-label', `${label} 닫기`);
@@ -174,6 +187,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderDetail(notice) {
         loadedNotice = notice;
         currentNoticeId = notice.id;
+        element('detailImportant').hidden = !notice.isImportant;
         element('detailTitle').textContent = notice.title;
         element('detailBody').textContent = notice.body;
         element('detailDate').textContent = `등록일: ${formatDate(notice.createdAt)}`;
@@ -263,9 +277,12 @@ document.addEventListener('DOMContentLoaded', function () {
             if (bodyInput.value !== initialFormValues.body) {
                 changes.body = bodyInput.value;
             }
+            if (importantInput.checked !== initialFormValues.isImportant) {
+                changes.isImportant = importantInput.checked;
+            }
             const notice = isEditing
                 ? await API.updateNotice(noticeId, changes)
-                : await API.createNotice(titleInput.value, bodyInput.value);
+                : await API.createNotice(titleInput.value, bodyInput.value, importantInput.checked);
             form.reset();
             editingNoticeId = null;
             updateCharacterCounts();
