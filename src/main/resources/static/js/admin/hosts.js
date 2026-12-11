@@ -615,7 +615,8 @@ document.addEventListener('DOMContentLoaded', function() {
             '"': '&quot;',
             "'": '&#039;'
         };
-        return text.toString().replace(/[&<>"']/g, m => map[m]);
+        // 닉네임이 없는 호스트(온보딩 미완료, 탈퇴 후 익명화)는 name이 null이므로 'null'로 표기한다.
+        return String(text).replace(/[&<>"']/g, m => map[m]);
     }
 
     // ======================================================================
