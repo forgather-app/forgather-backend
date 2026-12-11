@@ -100,6 +100,63 @@ class AdminHostAcceptanceTest extends AcceptanceTest {
         );
     }
 
+    @DisplayName("온보딩을 완료하지 않아 닉네임이 없는 호스트는 이름이 null인 채로 목록에 조회된다.")
+    @Test
+    void getAllHostsWithHostBeforeOnboarding() {
+        // given
+        Host hostBeforeOnboarding = hostRepository.save(HostFixture.createHostBeforeOnboarding());
+        hostRepository.save(HostFixture.createHost());
+
+        // when
+        AdminHostResponse result = givenWithSession()
+            .when()
+            .get("/admin/hosts")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .extract()
+            .body()
+            .as(AdminHostResponse.class);
+
+        // then
+        assertAll(
+            () -> assertThat(result.hosts()).hasSize(2),
+            () -> assertThat(result.hosts())
+                .filteredOn(host -> host.id().equals(hostBeforeOnboarding.getId()))
+                .singleElement()
+                .satisfies(host -> assertThat(host.name()).isNull())
+        );
+    }
+
+    @DisplayName("탈퇴 후 익명화되어 닉네임이 없는 호스트는 이름이 null인 채로 목록에 조회된다.")
+    @Test
+    void getAllHostsWithAnonymizedHost() {
+        // given
+        Host anonymizedHost = HostFixture.createHost();
+        anonymizedHost.delete();
+        anonymizedHost.anonymize();
+        hostRepository.save(anonymizedHost);
+        hostRepository.save(HostFixture.createHost());
+
+        // when
+        AdminHostResponse result = givenWithSession()
+            .when()
+            .get("/admin/hosts")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .extract()
+            .body()
+            .as(AdminHostResponse.class);
+
+        // then
+        assertAll(
+            () -> assertThat(result.hosts()).hasSize(2),
+            () -> assertThat(result.hosts())
+                .filteredOn(host -> host.id().equals(anonymizedHost.getId()))
+                .singleElement()
+                .satisfies(host -> assertThat(host.name()).isNull())
+        );
+    }
+
     @DisplayName("세션이 없으면 모든 호스트 정보를 조회할 수 없다.")
     @Test
     void getAllHostsWithoutSession() {
