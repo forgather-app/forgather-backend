@@ -11,6 +11,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -23,6 +25,7 @@ import com.forgather.back_office.dto.AdminNoticeResponse;
 import com.forgather.back_office.dto.AdminNoticeDetailResponse;
 import com.forgather.back_office.dto.AdminNoticeSummaryResponse;
 import com.forgather.back_office.dto.RegisterNoticeRequest;
+import com.forgather.back_office.dto.UpdateNoticeRequest;
 import com.forgather.container.TestOnContainer;
 import com.forgather.domain.notice.model.Notice;
 import com.forgather.domain.notice.repository.NoticeRepository;
@@ -57,7 +60,8 @@ class AdminNoticeServiceTest extends TestOnContainer {
         LocalDateTime before = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 
         // when
-        AdminNoticeDetailResponse response = adminNoticeService.create(new RegisterNoticeRequest(title, body));
+        AdminNoticeDetailResponse response = adminNoticeService.create(
+            new RegisterNoticeRequest(title, body, null));
         entityManager.flush();
         entityManager.clear();
         Notice reloaded = noticeRepository.getByIdAndDeletedAtIsNullOrThrow(response.id());
@@ -70,6 +74,53 @@ class AdminNoticeServiceTest extends TestOnContainer {
             () -> assertThat(reloaded.getBody()).isEqualTo(body),
             () -> assertThat(reloaded.getCreatedAt()).isBetween(before, after),
             () -> assertThat(reloaded.getCreatedAt()).isEqualTo(response.createdAt().plusNanos(500_000_000).truncatedTo(ChronoUnit.SECONDS))
+        );
+    }
+
+    @DisplayName("등록 요청의 중요 여부를 저장하고, 중요 여부가 없으면 중요 공지가 아닌 공지로 저장한다")
+    @ParameterizedTest(name = "[{index}] 요청: {0}, 저장: {1}")
+    @CsvSource(value = {"true, true", "false, false", "null, false"}, nullValues = "null")
+    void createNoticeWithImportance(Boolean requested, boolean expected) {
+        // given
+        RegisterNoticeRequest request = new RegisterNoticeRequest("제목", "본문", requested);
+
+        // when
+        AdminNoticeDetailResponse response = adminNoticeService.create(request);
+        entityManager.flush();
+        entityManager.clear();
+        Notice reloaded = noticeRepository.getByIdAndDeletedAtIsNullOrThrow(response.id());
+
+        // then
+        assertAll(
+            () -> assertThat(response.isImportant()).isEqualTo(expected),
+            () -> assertThat(reloaded.isImportant()).isEqualTo(expected)
+        );
+    }
+
+    @DisplayName("수정 요청의 중요 여부로 지정하거나 해제하고, 중요 여부가 없으면 기존 값을 유지한다")
+    @ParameterizedTest(name = "[{index}] 기존: {0}, 요청: {1}, 결과: {2}")
+    @CsvSource(value = {
+        "false, true, true", "true, false, false", "true, null, true", "false, null, false"
+    }, nullValues = "null")
+    void updateNoticeImportance(boolean before, Boolean requested, boolean expected) {
+        // given
+        Notice notice = noticeRepository.save(new Notice("원래 제목", "원래 본문", before));
+        entityManager.flush();
+        entityManager.clear();
+
+        // when
+        AdminNoticeDetailResponse response = adminNoticeService.update(notice.getId(),
+            new UpdateNoticeRequest(null, null, requested));
+        entityManager.flush();
+        entityManager.clear();
+        Notice reloaded = noticeRepository.getByIdAndDeletedAtIsNullOrThrow(notice.getId());
+
+        // then
+        assertAll(
+            () -> assertThat(response.isImportant()).isEqualTo(expected),
+            () -> assertThat(reloaded.isImportant()).isEqualTo(expected),
+            () -> assertThat(reloaded.getTitle()).isEqualTo("원래 제목"),
+            () -> assertThat(reloaded.getBody()).isEqualTo("원래 본문")
         );
     }
 
