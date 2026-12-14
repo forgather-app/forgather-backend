@@ -2,9 +2,12 @@ package com.forgather.acceptance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -89,14 +92,24 @@ class NotificationAcceptanceTest extends AcceptanceTest {
             .getLong("data.unreadCount");
     }
 
-    private void readAll() {
+    private void read(Long notificationId) {
         RestAssuredMockMvc.given()
             .postProcessors(withAccessToken(accessToken))
             .when()
-            .patch("/notifications/read")
+            .patch("/notifications/{notificationId}/read", notificationId)
             .then()
             .statusCode(HttpStatus.OK.value())
-            .body("code", equalTo("SUCCESS"));
+            .body("code", equalTo("SUCCESS"))
+            .body("data", nullValue());
+    }
+
+    private LocalDateTime readAtOf(Notification notification) {
+        return jdbcTemplate.queryForObject(
+            "SELECT read_at FROM notification WHERE id = ?", LocalDateTime.class, notification.getId());
+    }
+
+    private long idOf(Map<String, Object> notification) {
+        return ((Number)notification.get("id")).longValue();
     }
 
     @DisplayName("알림함 목록을 조회하면 200과 함께 페이지 정보와 알림 항목을 응답한다")
@@ -198,67 +211,145 @@ class NotificationAcceptanceTest extends AcceptanceTest {
         assertThat(unreadCount).isEqualTo(2);
     }
 
-    @DisplayName("전체 읽음 처리를 하면 200을 응답하고 읽지 않은 알림 개수가 0이 된다")
+    @DisplayName("알림 하나를 읽음 처리하면 200을 응답하고 그 알림만 읽음 상태가 되며 읽지 않은 알림 개수가 1 줄어든다")
     @Test
-    void readAllMakesUnreadCountZero() {
+    void readMarksOnlyThatNotification() {
         // given
-        saveNotification(host);
-        saveNotification(host);
+        Notification target = saveNotification(host);
+        Notification other = saveNotification(host);
 
         // when
-        readAll();
+        read(target.getId());
 
         // then
+        List<Map<String, Object>> notifications = getNotifications().getList("data.notifications");
         assertAll(
-            () -> assertThat(getUnreadCount()).isZero(),
-            () -> assertThat(getNotifications().getList("data.notifications.readAt")).doesNotContainNull()
+            () -> assertThat(getUnreadCount()).isEqualTo(1),
+            () -> assertThat(notifications)
+                .filteredOn(notification -> idOf(notification) == target.getId())
+                .singleElement()
+                .satisfies(notification -> assertThat(notification.get("readAt")).isNotNull()),
+            () -> assertThat(notifications)
+                .filteredOn(notification -> idOf(notification) == other.getId())
+                .singleElement()
+                .satisfies(notification -> assertThat(notification.get("readAt")).isNull())
         );
     }
 
-    @DisplayName("전체 읽음 처리를 두 번 호출해도 두 번 모두 200을 응답한다")
+    @DisplayName("같은 알림을 두 번 읽음 처리해도 두 번 모두 200을 응답하고 처음 읽은 시각을 유지한다")
     @Test
-    void readAllIsIdempotent() {
+    void readIsIdempotent() {
         // given
+        Notification target = saveNotification(host);
         saveNotification(host);
-        readAll();
+        read(target.getId());
+        // read_at은 초 단위라 연달아 호출하면 덮어써도 같은 값이 된다. 처음 읽은 시각을 과거로 바꿔 덮어쓰기를 구분한다.
+        LocalDateTime firstReadAt = LocalDateTime.now().minusDays(1).withNano(0);
+        jdbcTemplate.update("UPDATE notification SET read_at = ? WHERE id = ?", firstReadAt, target.getId());
 
         // when
-        readAll();
+        read(target.getId());
 
         // then
-        assertThat(getUnreadCount()).isZero();
+        assertAll(
+            () -> assertThat(readAtOf(target)).isEqualTo(firstReadAt),
+            () -> assertThat(getUnreadCount()).isEqualTo(1)
+        );
     }
 
-    @DisplayName("목록을 조회한 뒤 들어온 알림도 전체 읽음 처리된다")
+    @DisplayName("알림함 목록을 조회해도 읽지 않은 알림 개수는 줄지 않는다")
     @Test
-    void readAllIncludesNotificationsArrivedAfterListing() {
+    void getNotificationsDoesNotMarkAsRead() {
         // given
         saveNotification(host);
+        saveNotification(host);
+
+        // when
         getNotifications();
-        saveNotification(host);
-
-        // when
-        readAll();
 
         // then
-        assertThat(getUnreadCount()).isZero();
+        assertThat(getUnreadCount()).isEqualTo(2);
     }
 
-    @DisplayName("다른 호스트의 알림은 전체 읽음 처리되지 않는다")
+    @DisplayName("다른 호스트의 알림을 읽음 처리하면 404 NOT_FOUND로 응답하고 그 알림은 읽지 않은 상태로 남는다")
     @Test
-    void readAllDoesNotAffectOtherHosts() {
+    void readOtherHostNotification() {
         // given
         Host otherHost = hostRepository.save(HostFixture.createHost());
         Notification otherHostNotification = saveNotification(otherHost);
+
+        // when & then
+        RestAssuredMockMvc.given()
+            .postProcessors(withAccessToken(accessToken))
+            .when()
+            .patch("/notifications/{notificationId}/read", otherHostNotification.getId())
+            .then()
+            .statusCode(HttpStatus.NOT_FOUND.value())
+            .body("code", equalTo("NOT_FOUND"));
+        assertThat(readAtOf(otherHostNotification)).isNull();
+    }
+
+    @DisplayName("삭제된 알림을 읽음 처리하면 404 NOT_FOUND로 응답한다")
+    @Test
+    void readDeletedNotification() {
+        // given
+        Notification deleted =
+            notificationRepository.save(NotificationFixture.createDeletedNotificationWithHost(host));
+
+        // when & then
+        RestAssuredMockMvc.given()
+            .postProcessors(withAccessToken(accessToken))
+            .when()
+            .patch("/notifications/{notificationId}/read", deleted.getId())
+            .then()
+            .statusCode(HttpStatus.NOT_FOUND.value())
+            .body("code", equalTo("NOT_FOUND"));
+    }
+
+    @DisplayName("존재하지 않는 알림을 읽음 처리하면 404 NOT_FOUND로 응답한다")
+    @Test
+    void readNotExistingNotification() {
+        // given
+        Long notExistingId = saveNotification(host).getId() + 1000;
+
+        // when & then
+        RestAssuredMockMvc.given()
+            .postProcessors(withAccessToken(accessToken))
+            .when()
+            .patch("/notifications/{notificationId}/read", notExistingId)
+            .then()
+            .statusCode(HttpStatus.NOT_FOUND.value())
+            .body("code", equalTo("NOT_FOUND"));
+    }
+
+    @DisplayName("숫자가 아닌 알림 id로 읽음 처리를 요청하면 400 BAD_REQUEST로 응답한다")
+    @Test
+    void readWithNonNumericId() {
+        // when & then
+        RestAssuredMockMvc.given()
+            .postProcessors(withAccessToken(accessToken))
+            .when()
+            .patch("/notifications/{notificationId}/read", "abc")
+            .then()
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("code", equalTo("BAD_REQUEST"));
+    }
+
+    @DisplayName("삭제된 전체 읽음 경로로 요청하면 404 RESOURCE_NOT_FOUND로 응답하고 알림은 읽음 처리되지 않는다")
+    @Test
+    void readAllPathIsRemoved() {
+        // given
         saveNotification(host);
 
-        // when
-        readAll();
-
-        // then
-        LocalDateTime otherHostReadAt = jdbcTemplate.queryForObject(
-            "SELECT read_at FROM notification WHERE id = ?", LocalDateTime.class, otherHostNotification.getId());
-        assertThat(otherHostReadAt).isNull();
+        // when & then
+        RestAssuredMockMvc.given()
+            .postProcessors(withAccessToken(accessToken))
+            .when()
+            .patch("/notifications/read")
+            .then()
+            .statusCode(HttpStatus.NOT_FOUND.value())
+            .body("code", equalTo("RESOURCE_NOT_FOUND"));
+        assertThat(getUnreadCount()).isEqualTo(1);
     }
 
     @DisplayName("로그인하지 않고 알림함 목록을 조회하면 401 UNAUTHORIZED로 응답한다")
@@ -285,15 +376,19 @@ class NotificationAcceptanceTest extends AcceptanceTest {
             .body("code", equalTo("UNAUTHORIZED"));
     }
 
-    @DisplayName("로그인하지 않고 전체 읽음 처리를 요청하면 401 UNAUTHORIZED로 응답한다")
+    @DisplayName("로그인하지 않고 알림을 읽음 처리하면 401 UNAUTHORIZED로 응답하고 알림은 읽지 않은 상태로 남는다")
     @Test
-    void readAllWithoutLogin() {
+    void readWithoutLogin() {
+        // given
+        Notification notification = saveNotification(host);
+
         // when & then
         RestAssuredMockMvc.given()
             .when()
-            .patch("/notifications/read")
+            .patch("/notifications/{notificationId}/read", notification.getId())
             .then()
             .statusCode(HttpStatus.UNAUTHORIZED.value())
             .body("code", equalTo("UNAUTHORIZED"));
+        assertThat(readAtOf(notification)).isNull();
     }
 }

@@ -1,6 +1,7 @@
 package com.forgather.domain.notification.repository;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,8 @@ import com.forgather.domain.host.model.Host;
 import com.forgather.domain.notification.model.Notification;
 import com.forgather.domain.notification.model.NotificationTargetType;
 import com.forgather.domain.notification.model.NotificationType;
+import com.forgather.global.exception.BaseNullPointerException;
+import com.forgather.global.exception.NotFoundException;
 
 public interface NotificationRepository {
 
@@ -32,22 +35,15 @@ public interface NotificationRepository {
 
     long countByHostAndReadAtIsNullAndDeletedAtIsNull(Host host);
 
-    /**
-     * 호스트의 읽지 않은 알림을 모두 읽음 처리한다. 멱등이며 이미 읽은 행과 삭제된 행은 건드리지 않는다.
-     * 호출 시점의 미읽음 전체가 대상이다.
-     * 영속성 컨텍스트에 반영되지 않으므로, 같은 트랜잭션에서 대상 알림을 로드한 뒤 호출하거나 호출 뒤 다시 읽지 않는다.
-     *
-     * @return 갱신된 행 수
-     */
-    @Modifying(flushAutomatically = true)
-    @Query("""
-        UPDATE Notification n
-        SET n.readAt = :now, n.updatedAt = :now
-        WHERE n.host = :host
-            AND n.readAt IS NULL
-            AND n.deletedAt IS NULL
-        """)
-    int readAllByHost(@Param("host") Host host, @Param("now") LocalDateTime now);
+    Optional<Notification> findByIdAndHostAndDeletedAtIsNull(Long id, Host host);
+
+    default Notification getByIdAndHostAndDeletedAtIsNullOrThrow(Long id, Host host) {
+        if (id == null) {
+            throw new BaseNullPointerException("알림의 id는 null일 수 없습니다. id: " + id);
+        }
+        return findByIdAndHostAndDeletedAtIsNull(id, host)
+            .orElseThrow(() -> new NotFoundException("존재하지 않는 알림입니다. id: " + id));
+    }
 
     /**
      * 탈퇴하지 않은 호스트 전원에게 같은 내용의 알림 행을 한 문장으로 만든다. dedupe_key는 prefix + host.id다.
