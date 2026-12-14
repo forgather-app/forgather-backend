@@ -272,9 +272,10 @@ document.addEventListener('DOMContentLoaded', function() {
      *
      * 테이블 컬럼 구성:
      * 1. ID: host.id (숫자)
-     * 2. 호스트명: host.name (문자열, XSS 방지를 위해 escapeHtml 적용)
-     * 3. 스페이스 개수: host.spaceCount (서버에서 COUNT 쿼리로 계산된 값)
-     * 4. 생성일: host.createdAt (formatDateTime으로 포맷팅)
+     * 2. 이름(실명): host.name (문자열, XSS 방지를 위해 escapeHtml 적용)
+     * 3. 닉네임: host.nickname (문자열 또는 null, XSS 방지를 위해 escapeHtml 적용)
+     * 4. 스페이스 개수: host.spaceCount (서버에서 COUNT 쿼리로 계산된 값)
+     * 5. 생성일: host.createdAt (formatDateTime으로 포맷팅)
      *
      * 빈 상태 처리:
      * - hosts가 비어있으면 "No Hosts Found" 메시지 표시
@@ -301,7 +302,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             hostsTableBody.innerHTML = `
                 <tr>
-                    <td colspan="4" class="text-center py-12">
+                    <td colspan="5" class="text-center py-12">
                         <div class="flex flex-col items-center justify-center text-text-secondary">
                             <svg class="w-16 h-16 mb-4 text-text-muted opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
@@ -350,6 +351,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <tr class="hover:bg-bg-color transition-colors duration-150">
                     <td class="px-6 py-4 text-sm text-text-primary">${host.id}</td>
                     <td class="px-6 py-4 text-sm text-text-primary font-medium truncate max-w-0" title="${escapeHtml(host.name)}">${escapeHtml(host.name)}</td>
+                    <td class="px-6 py-4 text-sm text-text-primary truncate max-w-0" title="${escapeHtml(host.nickname)}">${escapeHtml(host.nickname)}</td>
                     ${spaceCountCell}
                     <td class="px-6 py-4 text-sm text-text-secondary">${formatDateTime(host.createdAt)}</td>
                 </tr>
@@ -615,7 +617,7 @@ document.addEventListener('DOMContentLoaded', function() {
             '"': '&quot;',
             "'": '&#039;'
         };
-        // 닉네임이 없는 호스트(온보딩 미완료, 탈퇴 후 익명화)는 name이 null이므로 'null'로 표기한다.
+        // 닉네임이 없는 호스트(온보딩 미완료, 탈퇴 후 익명화)는 nickname이 null이므로 'null'로 표기한다.
         return String(text).replace(/[&<>"']/g, m => map[m]);
     }
 

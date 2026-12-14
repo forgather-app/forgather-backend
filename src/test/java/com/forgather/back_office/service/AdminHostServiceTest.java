@@ -142,7 +142,7 @@ class AdminHostServiceTest extends TestOnContainer {
         // then
         assertAll(
             () -> assertThat(result.hosts()).hasSize(1),
-            () -> assertThat(result.hosts().get(0).name()).isEqualTo(name)
+            () -> assertThat(result.hosts().get(0).nickname()).isEqualTo(name)
         );
     }
 
@@ -161,8 +161,10 @@ class AdminHostServiceTest extends TestOnContainer {
         // then
         assertAll(
             () -> assertThat(result.hosts()).hasSize(2),
+            () -> assertThat(result.hosts()).extracting("nickname")
+                .containsExactlyInAnyOrder("포스티", "1포스"),
             () -> assertThat(result.hosts()).extracting("name")
-                .containsExactlyInAnyOrder("포스티", "1포스")
+                .containsExactlyInAnyOrder("원본포스", "포스원본")
         );
     }
 
@@ -226,7 +228,7 @@ class AdminHostServiceTest extends TestOnContainer {
         // then
         assertAll(
             () -> assertThat(result.hosts()).hasSize(1),
-            () -> assertThat(result.hosts().get(0).name()).isEqualTo("포스티%")
+            () -> assertThat(result.hosts().get(0).nickname()).isEqualTo("포스티%")
         );
     }
 
@@ -244,7 +246,7 @@ class AdminHostServiceTest extends TestOnContainer {
         // then
         assertAll(
             () -> assertThat(result.hosts()).hasSize(1),
-            () -> assertThat(result.hosts().get(0).name()).isEqualTo("포스_티")
+            () -> assertThat(result.hosts().get(0).nickname()).isEqualTo("포스_티")
         );
     }
 
@@ -262,7 +264,7 @@ class AdminHostServiceTest extends TestOnContainer {
         // then
         assertAll(
             () -> assertThat(result.hosts()).hasSize(1),
-            () -> assertThat(result.hosts().get(0).name()).isEqualTo("포스\\티")
+            () -> assertThat(result.hosts().get(0).nickname()).isEqualTo("포스\\티")
         );
     }
 

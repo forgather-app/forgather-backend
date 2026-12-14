@@ -100,7 +100,7 @@ class AdminHostAcceptanceTest extends AcceptanceTest {
         );
     }
 
-    @DisplayName("온보딩을 완료하지 않아 닉네임이 없는 호스트는 이름이 null인 채로 목록에 조회된다.")
+    @DisplayName("온보딩을 완료하지 않아 닉네임이 없는 호스트는 닉네임이 null인 채로 목록에 조회된다.")
     @Test
     void getAllHostsWithHostBeforeOnboarding() {
         // given
@@ -123,11 +123,11 @@ class AdminHostAcceptanceTest extends AcceptanceTest {
             () -> assertThat(result.hosts())
                 .filteredOn(host -> host.id().equals(hostBeforeOnboarding.getId()))
                 .singleElement()
-                .satisfies(host -> assertThat(host.name()).isNull())
+                .satisfies(host -> assertThat(host.nickname()).isNull())
         );
     }
 
-    @DisplayName("탈퇴 후 익명화되어 닉네임이 없는 호스트는 이름이 null인 채로 목록에 조회된다.")
+    @DisplayName("탈퇴 후 익명화되어 닉네임이 없는 호스트는 닉네임이 null인 채로 목록에 조회된다.")
     @Test
     void getAllHostsWithAnonymizedHost() {
         // given
@@ -153,7 +153,7 @@ class AdminHostAcceptanceTest extends AcceptanceTest {
             () -> assertThat(result.hosts())
                 .filteredOn(host -> host.id().equals(anonymizedHost.getId()))
                 .singleElement()
-                .satisfies(host -> assertThat(host.name()).isNull())
+                .satisfies(host -> assertThat(host.nickname()).isNull())
         );
     }
 
@@ -233,7 +233,7 @@ class AdminHostAcceptanceTest extends AcceptanceTest {
         // then
         assertAll(
             () -> assertThat(result.hosts()).hasSize(1),
-            () -> assertThat(result.hosts().getFirst().name()).isEqualTo("포스티"),
+            () -> assertThat(result.hosts().getFirst().nickname()).isEqualTo("포스티"),
             () -> assertThat(result.totalCount()).isEqualTo(1)
         );
     }
@@ -260,7 +260,7 @@ class AdminHostAcceptanceTest extends AcceptanceTest {
         // then
         assertAll(
             () -> assertThat(result.hosts()).hasSize(2),
-            () -> assertThat(result.hosts()).allMatch(host -> host.name().contains("포스")),
+            () -> assertThat(result.hosts()).allMatch(host -> host.nickname().contains("포스")),
             () -> assertThat(result.totalCount()).isEqualTo(2)
         );
     }
