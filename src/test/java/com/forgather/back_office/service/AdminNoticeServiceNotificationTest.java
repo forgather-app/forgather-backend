@@ -43,7 +43,8 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
     private JdbcTemplate jdbcTemplate;
 
     private AdminNoticeDetailResponse createNotice(String title) {
-        return adminNoticeService.create(new RegisterNoticeRequest(title, "점검 시간은 새벽 2시부터 4시까지입니다."));
+        return adminNoticeService.create(
+            new RegisterNoticeRequest(title, "점검 시간은 새벽 2시부터 4시까지입니다.", null));
     }
 
     /**
@@ -105,7 +106,7 @@ class AdminNoticeServiceNotificationTest extends TestOnContainer {
         sendNoticeNotification(notice.id());
 
         // when
-        adminNoticeService.update(notice.id(), new UpdateNoticeRequest("12월 정기 점검 안내", null));
+        adminNoticeService.update(notice.id(), new UpdateNoticeRequest("12월 정기 점검 안내", null, null));
 
         // then
         assertThat(count("SELECT COUNT(*) FROM notification")).isEqualTo(1);

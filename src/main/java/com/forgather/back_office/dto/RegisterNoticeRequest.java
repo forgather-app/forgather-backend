@@ -12,10 +12,12 @@ public record RegisterNoticeRequest(
 
     @NotBlank
     @TextSize(max = 10000)
-    String body
+    String body,
+
+    Boolean isImportant
 ) {
 
     public Notice toEntity() {
-        return new Notice(title, body);
+        return new Notice(title, body, Boolean.TRUE.equals(isImportant));
     }
 }
