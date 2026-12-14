@@ -234,11 +234,14 @@ public class Notification extends SoftDeleteEntity {
         this.sentAt = sentAt;
     }
 
-    public void read() {
-        if (readAt != null) {
+    public void read(LocalDateTime readAt) {
+        if (readAt == null) {
+            throw new BaseNullPointerException("읽음 시각은 null일 수 없습니다.");
+        }
+        if (this.readAt != null) {
             return;
         }
-        readAt = LocalDateTime.now();
+        this.readAt = readAt;
     }
 
     @Override
