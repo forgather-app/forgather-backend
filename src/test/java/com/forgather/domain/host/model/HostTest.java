@@ -221,13 +221,13 @@ class HostTest {
                 .hasMessageContaining("닉네임은 공백만 입력할 수 없습니다");
         }
 
-        @DisplayName("일반 문자와 복합 이모지 닉네임 20자는 허용된다")
+        @DisplayName("일반 문자와 복합 이모지 닉네임 18자는 허용된다")
         @ValueSource(strings = {"가", "🧑‍🧑‍🧒‍🧒"})
         @ParameterizedTest
         void allowsNicknameAtMaxLength(String character) {
             // given
             Host host = createHost();
-            String nickname = character.repeat(20);
+            String nickname = character.repeat(18);
 
             // when
             host.updateProfile(nickname, null, null);
@@ -236,30 +236,18 @@ class HostTest {
             assertThat(host.getNickname()).isEqualTo(nickname);
         }
 
-        @DisplayName("닉네임이 20자를 초과하면 예외가 발생한다")
-        @Test
-        void rejectsNicknameOverMaxLength() {
+        @DisplayName("일반 문자와 복합 이모지 닉네임이 18자를 초과하면 예외가 발생한다")
+        @ValueSource(strings = {"가", "🧑‍🧑‍🧒‍🧒"})
+        @ParameterizedTest
+        void rejectsNicknameOverMaxLength(String character) {
             // given
             Host host = createHost();
+            String nickname = character.repeat(19);
 
             // when & then
-            assertThatThrownBy(() -> host.updateProfile("가".repeat(21), null, null))
+            assertThatThrownBy(() -> host.updateProfile(nickname, null, null))
                 .isInstanceOf(BaseException.class)
-                .hasMessageContaining("닉네임은 최대 20자까지 입력 가능합니다");
-        }
-
-        @DisplayName("이모지 닉네임은 눈에 보이는 글자 수 기준으로 검증된다")
-        @Test
-        void countsNicknameByGrapheme() {
-            // given
-            Host host = createHost();
-            String emojiNickname = "🧑‍🧑‍🧒‍🧒".repeat(20);
-
-            // when
-            host.updateProfile(emojiNickname, null, null);
-
-            // then
-            assertThat(host.getNickname()).isEqualTo(emojiNickname);
+                .hasMessageContaining("닉네임은 최대 18자까지 입력 가능합니다");
         }
 
         @DisplayName("한 줄 소개 50자는 허용된다")
@@ -358,16 +346,16 @@ class HostTest {
         }
     }
 
-    @DisplayName("닉네임을 20자 초과로 변경하면 예외가 발생한다")
+    @DisplayName("닉네임을 18자 초과로 변경하면 예외가 발생한다")
     @Test
     void updateNicknameRejectsOverMaxLength() {
         // given
         Host host = createHost();
 
         // when & then
-        assertThatThrownBy(() -> host.updateNickname("가".repeat(21)))
+        assertThatThrownBy(() -> host.updateNickname("가".repeat(19)))
             .isInstanceOf(BaseException.class)
-            .hasMessageContaining("닉네임은 최대 20자까지 입력 가능합니다");
+            .hasMessageContaining("닉네임은 최대 18자까지 입력 가능합니다");
     }
 
     @DisplayName("이미 익명화된 회원을 다시 익명화해도 익명화 시각이 변경되지 않는다")

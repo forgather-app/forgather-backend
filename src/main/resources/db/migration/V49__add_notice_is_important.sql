@@ -1,0 +1,2 @@
+ALTER TABLE `notice`
+    ADD COLUMN `is_important` TINYINT(1) NOT NULL DEFAULT 0;

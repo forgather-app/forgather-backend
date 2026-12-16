@@ -14,17 +14,39 @@ import com.forgather.global.exception.BaseNullPointerException;
 
 class NotificationTargetTest {
 
-    @DisplayName("스페이스 코드로 스페이스 대상을 만든다")
+    @DisplayName("스페이스 코드로 방명록 대상을 만든다")
     @Test
-    void createSpaceTarget() {
+    void createGuestBookTarget() {
         // when
-        NotificationTarget target = NotificationTarget.space(SPACE_CODE);
+        NotificationTarget target = NotificationTarget.guestBook(SPACE_CODE);
 
         // then
         assertAll(
-            () -> assertThat(target.type()).isEqualTo(NotificationTargetType.SPACE),
+            () -> assertThat(target.type()).isEqualTo(NotificationTargetType.GUEST_BOOK),
             () -> assertThat(target.key()).isEqualTo(SPACE_CODE)
         );
+    }
+
+    @DisplayName("공지 id로 공지 대상을 만들고 키는 id 문자열이다")
+    @Test
+    void createNoticeTarget() {
+        // when
+        NotificationTarget target = NotificationTarget.notice(7L);
+
+        // then
+        assertAll(
+            () -> assertThat(target.type()).isEqualTo(NotificationTargetType.NOTICE),
+            () -> assertThat(target.key()).isEqualTo("7")
+        );
+    }
+
+    @DisplayName("공지 id가 null이면 공지 대상을 만들 수 없다")
+    @Test
+    void throwExceptionWhenNoticeIdIsNull() {
+        // when & then
+        assertThatThrownBy(() -> NotificationTarget.notice(null))
+            .isInstanceOf(BaseNullPointerException.class)
+            .hasMessageContaining("공지 id는 null일 수 없습니다.");
     }
 
     @DisplayName("대상 종류가 null이면 예외를 던진다")
@@ -40,7 +62,7 @@ class NotificationTargetTest {
     @Test
     void throwExceptionWhenKeyIsNull() {
         // when & then
-        assertThatThrownBy(() -> NotificationTarget.space(null))
+        assertThatThrownBy(() -> NotificationTarget.guestBook(null))
             .isInstanceOf(BaseNullPointerException.class)
             .hasMessageContaining("알림 대상 키는 null일 수 없습니다.");
     }
@@ -49,7 +71,7 @@ class NotificationTargetTest {
     @Test
     void throwExceptionWhenKeyIsBlank() {
         // when & then
-        assertThatThrownBy(() -> NotificationTarget.space("   "))
+        assertThatThrownBy(() -> NotificationTarget.guestBook("   "))
             .isInstanceOfSatisfying(BaseException.class, exception ->
                 assertThat(exception.getStatusCode()).isEqualTo(500))
             .hasMessageContaining("알림 대상 키는 공백만 입력할 수 없습니다.");
@@ -62,7 +84,7 @@ class NotificationTargetTest {
         String key = "a".repeat(255);
 
         // when & then
-        assertThatCode(() -> NotificationTarget.space(key)).doesNotThrowAnyException();
+        assertThatCode(() -> NotificationTarget.guestBook(key)).doesNotThrowAnyException();
     }
 
     @DisplayName("대상 키가 255자를 초과하면 예외를 던진다")
@@ -72,7 +94,7 @@ class NotificationTargetTest {
         String key = "a".repeat(256);
 
         // when & then
-        assertThatThrownBy(() -> NotificationTarget.space(key))
+        assertThatThrownBy(() -> NotificationTarget.guestBook(key))
             .isInstanceOf(BaseException.class)
             .hasMessageContaining("알림 대상 키는 최대 255자까지 가능합니다.");
     }

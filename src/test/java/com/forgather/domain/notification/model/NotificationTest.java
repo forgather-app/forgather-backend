@@ -1,5 +1,7 @@
 package com.forgather.domain.notification.model;
 
+import static com.forgather.fixture.NotificationFixture.GUEST_BOOK_TITLE;
+import static com.forgather.fixture.NotificationFixture.GUEST_BOOK_BODY;
 import static com.forgather.fixture.NotificationFixture.SPACE_CODE;
 import static com.forgather.fixture.NotificationFixture.createNotification;
 import static com.forgather.fixture.NotificationFixture.createNotificationWithDedupeKey;
@@ -26,28 +28,29 @@ class NotificationTest {
     private static final String TITLE = "제목";
     private static final String BODY = "본문";
 
-    @DisplayName("종류의 템플릿으로 제목과 본문을 렌더링해 생성한다")
+    @DisplayName("렌더링된 제목·본문과 대상·중복 방지 키로 알림을 생성한다")
     @Test
-    void createWithRenderedTemplate() {
+    void createWithRenderedContent() {
         // given
         Host host = HostFixture.createHost();
 
         // when
-        Notification notification = Notification.of(
+        Notification notification = new Notification(
             host,
-            NotificationType.PLACEHOLDER,
-            NotificationTarget.space(SPACE_CODE),
-            "dedupe-key",
-            3
+            NotificationType.GUEST_BOOK_CARD_WRITTEN,
+            GUEST_BOOK_TITLE,
+            GUEST_BOOK_BODY,
+            NotificationTarget.guestBook(SPACE_CODE),
+            "dedupe-key"
         );
 
         // then
         assertAll(
             () -> assertThat(notification.getHost()).isSameAs(host),
-            () -> assertThat(notification.getType()).isEqualTo(NotificationType.PLACEHOLDER),
-            () -> assertThat(notification.getTitle()).isEqualTo("임시 알림"),
-            () -> assertThat(notification.getBody()).isEqualTo("임시 알림 본문 3"),
-            () -> assertThat(notification.getTargetType()).isEqualTo(NotificationTargetType.SPACE),
+            () -> assertThat(notification.getType()).isEqualTo(NotificationType.GUEST_BOOK_CARD_WRITTEN),
+            () -> assertThat(notification.getTitle()).isEqualTo(GUEST_BOOK_TITLE),
+            () -> assertThat(notification.getBody()).isEqualTo(GUEST_BOOK_BODY),
+            () -> assertThat(notification.getTargetType()).isEqualTo(NotificationTargetType.GUEST_BOOK),
             () -> assertThat(notification.getTargetKey()).isEqualTo(SPACE_CODE),
             () -> assertThat(notification.hasTarget()).isTrue(),
             () -> assertThat(notification.getDedupeKey()).isEqualTo("dedupe-key"),
@@ -61,13 +64,7 @@ class NotificationTest {
     @Test
     void createWithoutTargetAndDedupeKey() {
         // when
-        Notification notification = Notification.of(
-            HostFixture.createHost(),
-            NotificationType.PLACEHOLDER,
-            null,
-            null,
-            3
-        );
+        Notification notification = createWithTitleAndBody(TITLE, BODY);
 
         // then
         assertAll(
@@ -95,7 +92,7 @@ class NotificationTest {
         @Test
         void createWithNullType() {
             // when & then
-            assertThatThrownBy(() -> Notification.of(HostFixture.createHost(), null, null, null, 3))
+            assertThatThrownBy(() -> new Notification(HostFixture.createHost(), null, TITLE, BODY, null, null))
                 .isInstanceOf(BaseNullPointerException.class)
                 .hasMessageContaining("알림 종류는 null일 수 없습니다.");
         }
@@ -184,6 +181,27 @@ class NotificationTest {
             assertThatThrownBy(() -> createWithTitleAndBody(TITLE, body))
                 .isInstanceOf(BaseException.class)
                 .hasMessageContaining("알림 본문은 최대 500자까지 가능합니다.");
+        }
+
+        /**
+         * 호스트 전원 알림은 엔티티를 만들지 않고 저장하므로, 같은 규칙을 정적 메서드로 검증한다.
+         */
+        @DisplayName("엔티티를 만들지 않고도 제목·본문을 같은 규칙으로 검증한다")
+        @Test
+        void validateContentWithoutEntity() {
+            // when & then
+            assertAll(
+                () -> assertThatCode(() -> Notification.validateContent(TITLE, BODY)).doesNotThrowAnyException(),
+                () -> assertThatThrownBy(() -> Notification.validateContent("   ", BODY))
+                    .isInstanceOfSatisfying(BaseException.class, exception ->
+                        assertThat(exception.getStatusCode()).isEqualTo(500))
+                    .hasMessageContaining("알림 제목은 공백만 입력할 수 없습니다."),
+                () -> assertThatThrownBy(() -> Notification.validateContent(TITLE, "가".repeat(501)))
+                    .hasMessageContaining("알림 본문은 최대 500자까지 가능합니다."),
+                () -> assertThatThrownBy(() -> Notification.validateContent(TITLE, null))
+                    .isInstanceOf(BaseNullPointerException.class)
+                    .hasMessageContaining("알림 본문은 null일 수 없습니다.")
+            );
         }
     }
 

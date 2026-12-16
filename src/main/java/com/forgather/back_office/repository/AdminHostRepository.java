@@ -22,7 +22,7 @@ public interface AdminHostRepository {
     @Query(
         value = """
             SELECT new com.forgather.back_office.dto.HostDetailResponse(
-                h.id, h.nickname, h.createdAt,
+                h.id, h.name, h.nickname, h.createdAt,
                 (SELECT COUNT(sh.id)
                  FROM SpaceHost sh JOIN sh.space s
                  WHERE sh.host = h AND s.deletedAt IS NULL AND sh.deletedAt IS NULL
@@ -37,7 +37,7 @@ public interface AdminHostRepository {
     @Query(
         value = """
             SELECT new com.forgather.back_office.dto.HostDetailResponse(
-                h.id, h.nickname, h.createdAt,
+                h.id, h.name, h.nickname, h.createdAt,
                 (SELECT COUNT(sh.id)
                  FROM SpaceHost sh JOIN sh.space s
                  WHERE sh.host = h AND s.deletedAt IS NULL AND sh.deletedAt IS NULL

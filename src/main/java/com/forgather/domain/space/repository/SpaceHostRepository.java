@@ -42,6 +42,20 @@ public interface SpaceHostRepository {
         """)
     Optional<SpaceHost> findBySpaceAndDeletedAtIsNullWithHost(@Param("space") Space space);
 
+    /**
+     * 스페이스 엔티티 없이 id만으로 조회한다. 커밋 뒤 리스너처럼 스페이스를 다시 읽지 않는 호출자를 위한 것이다.
+     * 스페이스당 호스트 1명 전제는 위 메서드와 같다.
+     */
+    @Query("""
+        SELECT sh
+        FROM SpaceHost sh
+            JOIN FETCH sh.host h
+        WHERE sh.space.id = :spaceId
+            AND h.deletedAt IS NULL
+            AND sh.deletedAt IS NULL
+        """)
+    Optional<SpaceHost> findBySpaceIdAndDeletedAtIsNullWithHost(@Param("spaceId") Long spaceId);
+
     Optional<SpaceHost> findBySpaceAndHostAndDeletedAtIsNull(Space space, Host host);
 
     default SpaceHost getBySpaceAndHostAndDeletedAtIsNullOrThrow(Space space, Host host) {

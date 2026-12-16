@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>방명록 - Forgather Admin</title>
+    <link rel="stylesheet" th:href="@{/css/admin/tailwind-output.css}">
+    <link rel="stylesheet" th:href="@{/css/admin/common.css}">
+</head>
+<body class="min-h-screen flex flex-col bg-bg-color font-sans">
+    <header th:replace="~{admin/layout/fragments :: header(currentPage='guestbooks')}"></header>
+    <main class="flex-1 py-xl">
+        <div class="max-w-7xl mx-auto px-lg">
+            <h2 class="mb-lg text-3xl font-bold text-text-primary">방명록</h2>
+
+            <form id="spaceSearchForm" class="flex flex-wrap items-center gap-md mb-lg p-md bg-surface rounded-lg shadow-sm">
+                <label for="spaceCodeInput" class="text-sm font-semibold text-text-primary whitespace-nowrap">
+                    스페이스 코드
+                </label>
+                <input id="spaceCodeInput" type="text" maxlength="10" placeholder="10자리 코드" autocomplete="off"
+                       class="w-48 max-w-full min-h-[44px] px-md py-2.5 text-sm font-mono border border-border-color
+                              rounded-lg bg-surface text-text-primary placeholder-text-muted
+                              focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                <button type="submit"
+                        class="min-h-[44px] px-lg py-2.5 text-sm font-medium text-white bg-primary rounded-lg
+                               hover:bg-primary-hover active:scale-[0.98] transition-all duration-200 cursor-pointer">
+                    검색
+                </button>
+                <button id="resetSpaceSearch" type="button"
+                        class="min-h-[44px] px-md py-2.5 text-sm font-medium text-text-secondary bg-surface
+                               border border-border-color rounded-lg hover:bg-bg-color hover:text-text-primary
+                               active:scale-[0.98] transition-all duration-200 cursor-pointer">
+                    초기화
+                </button>
+            </form>
+
+            <p id="listStatus" role="status" class="mb-md text-sm text-text-secondary" hidden></p>
+            <p id="listError" role="alert" class="mb-md text-sm text-danger" hidden></p>
+
+            <div class="bg-surface rounded-lg shadow-sm overflow-x-auto">
+                <table class="data-table w-full table-fixed min-w-[640px] text-sm text-left">
+                    <caption class="sr-only">방명록 목록</caption>
+                    <thead class="bg-neutral-100 text-text-primary">
+                        <tr>
+                            <th scope="col" class="w-44 px-md py-sm">작성 시각</th>
+                            <th scope="col" class="w-44 px-md py-sm">스페이스명</th>
+                            <th scope="col" class="w-32 px-md py-sm">작성자 닉네임</th>
+                            <th scope="col" class="px-md py-sm">본문 미리보기</th>
+                            <th scope="col" class="w-24 px-md py-sm text-right">첨부 사진</th>
+                        </tr>
+                    </thead>
+                    <tbody id="guestBookRows" class="divide-y divide-border-color"></tbody>
+                </table>
+            </div>
+            <nav id="pagination" class="pagination" aria-label="방명록 목록 페이지" style="display: none;"></nav>
+        </div>
+    </main>
+    <footer th:replace="~{admin/layout/fragments :: footer}"></footer>
+
+    <template id="detailButtonTemplate">
+        <button type="button" aria-haspopup="dialog"
+                class="inline-flex max-w-full items-center gap-2 px-2 py-1 rounded-md
+                       text-left font-medium text-primary bg-neutral-50 border border-neutral-200 cursor-pointer
+                       hover:bg-neutral-100 hover:border-neutral-300 active:bg-neutral-200 active:scale-[0.98]
+                       transition-all duration-150 focus-visible:outline-none focus-visible:ring-2
+                       focus-visible:ring-primary focus-visible:ring-offset-1">
+            <span class="truncate underline decoration-dashed decoration-1 underline-offset-2"></span>
+            <svg class="w-4 h-4 shrink-0 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+            </svg>
+        </button>
+    </template>
+
+    <dialog id="detailModal" aria-labelledby="detailTitle"
+            class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-2xl max-h-[85vh] overflow-y-auto bg-surface text-text-primary rounded-xl p-lg shadow-lg backdrop:bg-black/50">
+        <div class="flex items-center justify-between gap-md mb-lg">
+            <h3 id="detailTitle" class="text-xl font-semibold"></h3>
+            <button id="closeDetail" type="button" autofocus
+                    class="min-h-[44px] px-md text-sm font-medium border border-border-color rounded-lg cursor-pointer
+                           hover:bg-bg-color focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
+                           focus-visible:ring-offset-2">
+                닫기
+            </button>
+        </div>
+        <p id="detailLoading" role="status" class="text-sm text-text-secondary" hidden>상세 정보를 불러오는 중입니다.</p>
+        <p id="detailError" role="alert" class="text-sm text-danger" hidden></p>
+        <div id="spaceDetailContent" hidden>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-md gap-y-sm text-sm">
+                <dt class="font-semibold">스페이스 ID</dt>
+                <dd id="spaceDetailId"></dd>
+                <dt class="font-semibold">스페이스 코드</dt>
+                <dd id="spaceDetailCode"></dd>
+                <dt class="font-semibold">스페이스명</dt>
+                <dd id="spaceDetailName" class="break-words"></dd>
+                <dt class="font-semibold">공개 여부</dt>
+                <dd id="spaceDetailVisibility"></dd>
+                <dt class="font-semibold">등록 작품 수</dt>
+                <dd id="spaceDetailProductCount"></dd>
+                <dt class="font-semibold">방명록 수</dt>
+                <dd id="spaceDetailGuestBookCount"></dd>
+            </dl>
+        </div>
+        <div id="detailContent" hidden>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-md gap-y-sm text-sm">
+                <dt class="font-semibold">작성 시각</dt>
+                <dd id="detailCreatedAt"></dd>
+                <dt class="font-semibold">스페이스명</dt>
+                <dd id="detailSpace" class="break-words"></dd>
+                <dt class="font-semibold">작성자 닉네임</dt>
+                <dd id="detailNickname" class="break-words"></dd>
+            </dl>
+            <section class="mt-lg">
+                <h4 class="mb-sm text-sm font-semibold">본문</h4>
+                <p id="detailMessage" class="whitespace-pre-wrap break-words rounded-lg bg-neutral-50 p-md"></p>
+            </section>
+            <section class="mt-lg">
+                <h4 class="mb-sm text-sm font-semibold">첨부 사진</h4>
+                <p id="detailNoPhotos" class="text-sm text-text-secondary" hidden>첨부 사진이 없습니다.</p>
+                <ul id="detailPhotos" class="grid grid-cols-1 sm:grid-cols-2 gap-sm"></ul>
+            </section>
+        </div>
+        <div id="detailActions" class="mt-lg pt-lg border-t border-border-color text-right" hidden>
+            <a id="visitDetail" target="_blank" rel="noopener noreferrer"
+               class="inline-flex min-h-[44px] min-w-[150px] items-center justify-center px-lg py-3
+                      text-sm font-semibold text-neutral-950 bg-cta rounded-lg cursor-pointer
+                      hover:bg-cta-hover active:scale-[0.98] transition-all duration-200
+                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cta focus-visible:ring-offset-2"></a>
+        </div>
+    </dialog>
+    <script th:src="@{/js/admin/auth.js}"></script>
+    <script th:src="@{/js/admin/api.js}"></script>
+    <script th:src="@{/js/admin/pagination.js}"></script>
+    <script th:src="@{/js/admin/guestbooks.js}"></script>
+</body>
+</html>

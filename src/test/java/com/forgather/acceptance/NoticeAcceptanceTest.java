@@ -47,9 +47,10 @@ class NoticeAcceptanceTest extends AcceptanceTest {
                 "notices", "currentPage", "pageSize", "totalCount", "totalPages"),
             () -> assertThat(result.getList("data.notices")).hasSize(15),
             () -> assertThat(result.getMap("data.notices[0]").keySet())
-                .containsExactlyInAnyOrder("id", "title", "createdAt"),
+                .containsExactlyInAnyOrder("id", "title", "isImportant", "createdAt"),
             () -> assertThat(result.getLong("data.notices[0].id")).isEqualTo(1L),
             () -> assertThat(result.getString("data.notices[0].title")).isEqualTo("  공지 제목  "),
+            () -> assertThat(result.getBoolean("data.notices[0].isImportant")).isFalse(),
             () -> assertThat(LocalDateTime.parse(result.getString("data.notices[0].createdAt")))
                 .isEqualTo(LocalDateTime.of(2026, 1, 21, 0, 0))
         );
@@ -70,12 +71,32 @@ class NoticeAcceptanceTest extends AcceptanceTest {
             () -> assertThat(result.getString("code")).isEqualTo("SUCCESS"),
             () -> assertThat(result.getString("message")).isNull(),
             () -> assertThat(result.getMap("data").keySet())
-                .containsExactlyInAnyOrder("id", "title", "body", "createdAt"),
+                .containsExactlyInAnyOrder("id", "title", "body", "isImportant", "createdAt"),
             () -> assertThat(result.getLong("data.id")).isEqualTo(1L),
             () -> assertThat(result.getString("data.title")).isEqualTo("  공지 제목  "),
             () -> assertThat(result.getString("data.body")).isEqualTo(body),
+            () -> assertThat(result.getBoolean("data.isImportant")).isFalse(),
             () -> assertThat(LocalDateTime.parse(result.getString("data.createdAt")))
                 .isEqualTo(LocalDateTime.of(2026, 1, 21, 0, 0))
+        );
+    }
+
+    @DisplayName("로그인 없이 중요 공지를 조회하면 목록과 상세에서 중요 여부를 true로 반환한다")
+    @Test
+    void getImportantNoticeWithoutLogin() {
+        // given
+        Long importantNoticeId = 16L;
+
+        // when
+        JsonPath list = getNotices("");
+        JsonPath detail = RestAssuredMockMvc.given().get("/notices/{id}", importantNoticeId)
+            .then().statusCode(200).extract().jsonPath();
+        List<Long> importantIds = list.getList("data.notices.findAll { it.isImportant }.id", Long.class);
+
+        // then
+        assertAll(
+            () -> assertThat(importantIds).containsExactly(importantNoticeId),
+            () -> assertThat(detail.getBoolean("data.isImportant")).isTrue()
         );
     }
 

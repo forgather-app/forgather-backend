@@ -37,6 +37,13 @@ public class HostFixture {
     }
 
     /**
+     * 소셜 로그인으로 가입만 하고 온보딩을 완료하지 않아 nickname이 비어 있는 회원을 재현한다.
+     */
+    public static Host createHostBeforeOnboarding() {
+        return new Host(randomCode(), "포스티", EMAIL);
+    }
+
+    /**
      * 이메일 저장 이전에 가입해 email이 비어 있는 기존 회원을 재현한다.
      * 생성자는 email을 필수로 받으므로, DB에서 로드된 상태를 리플렉션으로 만든다.
      */

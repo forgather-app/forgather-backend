@@ -58,7 +58,6 @@ public class GuestBookService {
 
         GuestBookCardPhotos guestBookCardPhotos = getGuestBookCardPhotos(spaceCode, request, guestBookCard);
         guestBookCardPhotoRepository.saveAll(guestBookCardPhotos.getAll());
-
         return new WriteGuestBookCardResponse(guestBookCard, guestBookCardPhotos.getAll());
     }
 

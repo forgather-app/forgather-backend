@@ -800,6 +800,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalContent = document.getElementById('modalContent');
     const closeModalBtn = document.getElementById('closeModalBtn');
     const visitSpaceBtn = document.getElementById('visitSpaceBtn');
+    const viewGuestBooksLink = document.getElementById('viewGuestBooksLink');
+    const guestBooksPageUrl = viewGuestBooksLink.href;
 
     // 모달 내 데이터 표시 요소들
     const modalSpaceId = document.getElementById('modalSpaceId');
@@ -858,6 +860,7 @@ document.addEventListener('DOMContentLoaded', function () {
         modalError.style.display = 'none';
         modalContent.style.display = 'none';
         visitSpaceBtn.style.display = 'none';
+        viewGuestBooksLink.style.display = 'none';
     }
 
     /**
@@ -914,6 +917,11 @@ document.addEventListener('DOMContentLoaded', function () {
         // 방명록 개수 표시 (숫자 포맷팅)
         modalGuestBookCount.textContent = data.guestBookCount.toLocaleString();
 
+        const guestBooksUrl = new URL(guestBooksPageUrl);
+        guestBooksUrl.searchParams.set('spaceCode', data.space.code);
+        viewGuestBooksLink.href = guestBooksUrl.href;
+        viewGuestBooksLink.style.display = 'inline-flex';
+
         // 콘텐츠와 버튼 표시
         modalContent.style.display = 'block';
         visitSpaceBtn.style.display = 'block';
@@ -940,8 +948,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         try {
             const data = await API.getSpaceDetail(spaceCode);
+            if (currentOpenSpaceCode !== spaceCode) return;
             showModalContent(data);
         } catch (error) {
+            if (currentOpenSpaceCode !== spaceCode) return;
             console.error('Failed to load space detail:', error);
             showModalError(error.message || '스페이스 정보를 불러오는데 실패했습니다. 다시 시도해주세요.');
         }

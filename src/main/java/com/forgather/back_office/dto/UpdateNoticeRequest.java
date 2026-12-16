@@ -7,6 +7,8 @@ public record UpdateNoticeRequest(
     String title,
 
     @TextSize(max = 10000)
-    String body
+    String body,
+
+    Boolean isImportant
 ) {
 }

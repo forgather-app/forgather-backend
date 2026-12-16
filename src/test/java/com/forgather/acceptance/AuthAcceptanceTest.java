@@ -220,7 +220,35 @@ class AuthAcceptanceTest extends AcceptanceTest {
         assertThat(response.jsonPath().getBoolean("data.onboardingCompleted")).isFalse();
     }
 
-    @DisplayName("20자 복합 이모지 닉네임으로 온보딩을 제출하면 닉네임과 약관 동의 이력을 원자적으로 저장한다")
+    @DisplayName("기존 닉네임이 19자 또는 20자이고 필수 약관에 동의했으면 온보딩 완료 상태를 유지한다")
+    @ValueSource(ints = {19, 20})
+    @ParameterizedTest
+    void getCurrentUserWhenLegacyNicknameExists(int nicknameLength) {
+        // given
+        Host host = saveHost(null);
+        String nickname = "가".repeat(nicknameLength);
+        jdbcTemplate.update("UPDATE host SET nickname = ? WHERE id = ?", nickname, host.getId());
+        Term serviceTerm = termJpaRepository.save(createServiceTerm("1.0.0", "service"));
+        Term privacyTerm = termJpaRepository.save(createPrivacyTerm("1.0.0", "privacy"));
+        insertAgreeHistory(host.getId(), serviceTerm.getId());
+        insertAgreeHistory(host.getId(), privacyTerm.getId());
+        String token = jwtTokenProvider.generateAccessToken(host.getId());
+
+        // when
+        ExtractableResponse<MockMvcResponse> response = RestAssuredMockMvc.given()
+            .postProcessors(withAccessToken(token))
+            .accept(ContentType.JSON)
+            .when()
+            .get("/auth/me")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .extract();
+
+        // then
+        assertThat(response.jsonPath().getBoolean("data.onboardingCompleted")).isTrue();
+    }
+
+    @DisplayName("18자 복합 이모지 닉네임으로 온보딩을 제출하면 닉네임과 약관 동의 이력을 원자적으로 저장한다")
     @Test
     void submitOnboarding() {
         // given
@@ -230,7 +258,7 @@ class AuthAcceptanceTest extends AcceptanceTest {
         Term privacyTerm = termJpaRepository.save(createPrivacyTerm("1.0.0", "privacy"));
         Term marketingTerm = termJpaRepository.save(createMarketingTerm("1.0.0", "marketing"));
 
-        String nickname = "🧑‍🧑‍🧒‍🧒".repeat(20);
+        String nickname = "🧑‍🧑‍🧒‍🧒".repeat(18);
 
         // when
         ExtractableResponse<MockMvcResponse> response = RestAssuredMockMvc.given()
@@ -321,7 +349,7 @@ class AuthAcceptanceTest extends AcceptanceTest {
         );
     }
 
-    @DisplayName("닉네임이 21자이면 약관 검증 전에 온보딩 요청 검증에서 거절한다")
+    @DisplayName("닉네임이 19자이면 약관 검증 전에 온보딩 요청 검증에서 거절한다")
     @ValueSource(strings = {"가", "🧑‍🧑‍🧒‍🧒"})
     @ParameterizedTest
     void rejectOnboardingWhenNicknameExceedsMaxLength(String character) {
@@ -333,12 +361,12 @@ class AuthAcceptanceTest extends AcceptanceTest {
         RestAssuredMockMvc.given()
             .postProcessors(withAccessToken(token))
             .contentType(ContentType.JSON)
-            .body(Map.of("nickname", character.repeat(21), "agreedTermIds", List.of()))
+            .body(Map.of("nickname", character.repeat(19), "agreedTermIds", List.of()))
             .when()
             .post("/auth/onboarding")
             .then()
             .statusCode(HttpStatus.BAD_REQUEST.value())
-            .body("code", org.hamcrest.Matchers.equalTo("VALIDATION_FAILED"));
+            .body("code", equalTo(ResponseCode.VALIDATION_FAILED.name()));
 
         // then
         assertThat(hostRepository.getByIdOrThrow(host.getId()).getNickname()).isNull();

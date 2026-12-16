@@ -31,18 +31,27 @@ public class Notice extends SoftDeleteEntity {
     @Column(nullable = false, columnDefinition = "MEDIUMTEXT")
     private String body;
 
+    @Column(name = "is_important", nullable = false)
+    private boolean isImportant;
+
     public Notice(String title, String body) {
-        validateText(title, "공지 제목", MAX_TITLE_LENGTH);
-        validateText(body, "공지 본문", MAX_BODY_LENGTH);
-        this.title = title;
-        this.body = body;
+        this(title, body, false);
     }
 
-    public void update(String title, String body) {
+    public Notice(String title, String body, boolean isImportant) {
         validateText(title, "공지 제목", MAX_TITLE_LENGTH);
         validateText(body, "공지 본문", MAX_BODY_LENGTH);
         this.title = title;
         this.body = body;
+        this.isImportant = isImportant;
+    }
+
+    public void update(String title, String body, boolean isImportant) {
+        validateText(title, "공지 제목", MAX_TITLE_LENGTH);
+        validateText(body, "공지 본문", MAX_BODY_LENGTH);
+        this.title = title;
+        this.body = body;
+        this.isImportant = isImportant;
     }
 
     private void validateText(String value, String field, int maxLength) {
