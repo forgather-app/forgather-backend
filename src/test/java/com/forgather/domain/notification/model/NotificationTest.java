@@ -291,22 +291,51 @@ class NotificationTest {
                 .hasMessageContaining("전송 접수 시각은 null일 수 없습니다.");
         }
 
-        @DisplayName("읽으면 읽음 시각이 기록되고 다시 읽어도 처음 값을 유지한다")
+        @DisplayName("읽으면 전달한 시각이 읽음 시각으로 기록된다")
         @Test
-        void readIsIdempotent() {
+        void read() {
             // given
             Notification notification = createNotification();
+            LocalDateTime readAt = LocalDateTime.of(2026, 10, 21, 9, 0);
 
             // when
-            notification.read();
-            LocalDateTime firstReadAt = notification.getReadAt();
-            notification.read();
+            notification.read(readAt);
 
             // then
             assertAll(
                 () -> assertThat(notification.isRead()).isTrue(),
-                () -> assertThat(firstReadAt).isNotNull(),
-                () -> assertThat(notification.getReadAt()).isEqualTo(firstReadAt)
+                () -> assertThat(notification.getReadAt()).isEqualTo(readAt)
+            );
+        }
+
+        @DisplayName("읽음 시각이 이미 있으면 처음 값을 유지한다")
+        @Test
+        void keepFirstReadAt() {
+            // given
+            Notification notification = createNotification();
+            LocalDateTime first = LocalDateTime.of(2026, 10, 21, 9, 0);
+            LocalDateTime second = first.plusMinutes(5);
+            notification.read(first);
+
+            // when
+            notification.read(second);
+
+            // then
+            assertThat(notification.getReadAt()).isEqualTo(first);
+        }
+
+        @DisplayName("읽음 시각이 null이면 예외를 던지고 읽지 않은 상태로 남는다")
+        @Test
+        void throwExceptionWhenReadAtIsNull() {
+            // given
+            Notification notification = createNotification();
+
+            // when & then
+            assertAll(
+                () -> assertThatThrownBy(() -> notification.read(null))
+                    .isInstanceOf(BaseNullPointerException.class)
+                    .hasMessageContaining("읽음 시각은 null일 수 없습니다."),
+                () -> assertThat(notification.isRead()).isFalse()
             );
         }
     }
