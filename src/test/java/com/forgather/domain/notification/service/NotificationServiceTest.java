@@ -44,6 +44,7 @@ import com.forgather.fixture.NotificationSettingFixture;
 import com.forgather.global.exception.BaseException;
 import com.forgather.global.exception.BaseNullPointerException;
 import com.forgather.global.exception.ConflictException;
+import com.forgather.global.exception.NotFoundException;
 
 import jakarta.persistence.EntityManager;
 
@@ -108,7 +109,7 @@ class NotificationServiceTest extends TestOnContainer {
     }
 
     /**
-     * 벌크 UPDATE 결과는 영속성 컨텍스트에 반영되지 않으므로 SQL로 확인한다.
+     * 변경 감지 결과는 flush 전까지 DB에 반영되지 않으므로, 호출하는 쪽에서 flush한 뒤 SQL로 확인한다.
      */
     private LocalDateTime readAtOf(Notification notification) {
         return jdbcTemplate.queryForObject(
@@ -445,74 +446,96 @@ class NotificationServiceTest extends TestOnContainer {
         assertThat(unreadCount).isEqualTo(2);
     }
 
-    @DisplayName("전체 읽음 처리는 호스트의 읽지 않은 알림만 읽음 시각과 수정 시각을 갱신한다")
+    @DisplayName("알림을 읽음 처리하면 그 알림에만 읽음 시각이 기록되고 같은 호스트의 다른 알림은 미읽음으로 남는다")
     @Test
-    void readAllUpdatesOnlyUnreadNotifications() {
+    void readMarksOnlyTargetNotification() {
+        // given
+        Host host = saveHost();
+        Notification target = saveNotification(host);
+        Notification other = saveNotification(host);
+
+        // when
+        notificationService.read(host, target.getId());
+        entityManager.flush();
+
+        // then
+        assertAll(
+            () -> assertThat(readAtOf(target)).isNotNull(),
+            () -> assertThat(readAtOf(other)).isNull(),
+            () -> assertThat(notificationService.countUnread(host).unreadCount()).isEqualTo(1)
+        );
+    }
+
+    @DisplayName("이미 읽은 알림을 다시 읽음 처리하면 처음 읽은 시각을 유지한다")
+    @Test
+    void readKeepsFirstReadAt() {
+        // given
+        Host host = saveHost();
+        Notification alreadyRead =
+            notificationRepository.save(NotificationFixture.createReadNotificationWithHost(host));
+        LocalDateTime previousReadAt = LocalDateTime.now().minusDays(1).withNano(0);
+        updateReadAt(alreadyRead, previousReadAt);
+        entityManager.clear();
+
+        // when
+        notificationService.read(host, alreadyRead.getId());
+        entityManager.flush();
+
+        // then
+        assertThat(readAtOf(alreadyRead)).isEqualTo(previousReadAt);
+    }
+
+    @DisplayName("다른 호스트의 알림을 읽음 처리하면 예외가 발생하고 그 알림은 미읽음으로 남는다")
+    @Test
+    void readOtherHostNotification() {
         // given
         Host host = saveHost();
         Host otherHost = saveHost();
-        Notification unread = saveNotification(host);
-        Notification otherUnread = saveNotification(host);
-        Notification alreadyRead =
-            notificationRepository.save(NotificationFixture.createReadNotificationWithHost(host));
+        Notification otherHostNotification = saveNotification(otherHost);
+
+        // when & then
+        assertThatThrownBy(() -> notificationService.read(host, otherHostNotification.getId()))
+            .isInstanceOf(NotFoundException.class);
+        entityManager.flush();
+        assertThat(readAtOf(otherHostNotification)).isNull();
+    }
+
+    @DisplayName("삭제된 알림을 읽음 처리하면 예외가 발생한다")
+    @Test
+    void readDeletedNotification() {
+        // given
+        Host host = saveHost();
         Notification deleted =
             notificationRepository.save(NotificationFixture.createDeletedNotificationWithHost(host));
-        Notification otherHostUnread = saveNotification(otherHost);
-        LocalDateTime previousReadAt = LocalDateTime.now().minusDays(1).withNano(0);
-        updateReadAt(alreadyRead, previousReadAt);
 
-        // when
-        int updatedCount = notificationService.readAll(host);
-
-        // then
-        assertAll(
-            () -> assertThat(updatedCount).isEqualTo(2),
-            () -> assertThat(readAtOf(unread)).isNotNull(),
-            () -> assertThat(readAtOf(otherUnread)).isNotNull(),
-            () -> assertThat(updatedAtOf(unread)).isEqualTo(readAtOf(unread)),
-            () -> assertThat(readAtOf(alreadyRead)).isEqualTo(previousReadAt),
-            () -> assertThat(readAtOf(deleted)).isNull(),
-            () -> assertThat(readAtOf(otherHostUnread)).isNull()
-        );
+        // when & then
+        assertThatThrownBy(() -> notificationService.read(host, deleted.getId()))
+            .isInstanceOf(NotFoundException.class);
+        entityManager.flush();
+        assertThat(readAtOf(deleted)).isNull();
     }
 
-    @DisplayName("전체 읽음 처리를 다시 호출하면 갱신되는 알림이 없다")
+    @DisplayName("존재하지 않는 알림을 읽음 처리하면 예외가 발생한다")
     @Test
-    void readAllIsIdempotent() {
+    void readNotExistingNotification() {
         // given
         Host host = saveHost();
-        saveNotification(host);
-        notificationService.readAll(host);
+        Long notExistingId = saveNotification(host).getId() + 1000;
 
-        // when
-        int updatedCount = notificationService.readAll(host);
-
-        // then
-        assertThat(updatedCount).isZero();
+        // when & then
+        assertThatThrownBy(() -> notificationService.read(host, notExistingId))
+            .isInstanceOf(NotFoundException.class);
     }
 
-    /**
-     * 전체 읽음은 호출 시점의 미읽음 전체가 대상이다. 목록 조회와 전체 읽음 사이에 들어온 알림도 읽음 처리되는 경계를 고정한다.
-     */
-    @DisplayName("목록을 조회한 뒤 들어온 알림도 전체 읽음 처리 대상이 된다")
+    @DisplayName("알림 id 없이 읽음 처리하면 예외가 발생한다")
     @Test
-    void readAllIncludesNotificationsArrivedAfterListing() {
+    void readWithNullId() {
         // given
         Host host = saveHost();
-        saveNotification(host);
-        NotificationsResponse listed = notificationService.getNotifications(host, PageRequest.of(0, 15));
-        Notification arrivedAfterListing = saveNotification(host);
 
-        // when
-        int updatedCount = notificationService.readAll(host);
-
-        // then
-        assertAll(
-            () -> assertThat(listed.notifications()).hasSize(1),
-            () -> assertThat(updatedCount).isEqualTo(2),
-            () -> assertThat(readAtOf(arrivedAfterListing)).isNotNull(),
-            () -> assertThat(notificationService.countUnread(host).unreadCount()).isZero()
-        );
+        // when & then
+        assertThatThrownBy(() -> notificationService.read(host, null))
+            .isInstanceOf(BaseNullPointerException.class);
     }
 
     @DisplayName("호스트 전원 알림은 탈퇴하지 않은 호스트마다 한 건씩 요청에 담긴 제목·본문 그대로 만들어진다")

@@ -1,5 +1,6 @@
 package com.forgather.fixture;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 
 import com.forgather.domain.host.model.Host;
@@ -40,7 +41,7 @@ public class NotificationFixture {
 
     public static Notification createReadNotificationWithHost(Host host) {
         Notification notification = createNotificationWithHost(host);
-        notification.read();
+        notification.read(LocalDateTime.now());
         return notification;
     }
 

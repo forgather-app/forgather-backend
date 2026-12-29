@@ -5,6 +5,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -69,13 +70,18 @@ public class NotificationController {
     }
 
     @SecurityRequirement(name = "cookieAuth")
-    @Operation(summary = "알림 전체 읽음 처리",
-        description = "로그인한 호스트의 읽지 않은 알림을 모두 읽음 처리합니다. 멱등입니다. "
-            + "호출 시점의 미읽음 전체가 대상이므로, 목록을 조회한 뒤 호출 전에 들어온 알림도 읽음 처리됩니다. "
-            + "알림 화면에서 1페이지를 조회하고 렌더링한 뒤 호출합니다.")
-    @PatchMapping("/read")
-    public ResponseEntity<ApiResponse<Void>> readAll(@LoginHost Host host) {
-        notificationService.readAll(host);
+    @Operation(summary = "알림 개별 읽음 처리",
+        description = "로그인한 호스트의 알림 한 건을 읽음 처리합니다. 사용자가 알림을 눌렀을 때 호출합니다. "
+            + "멱등이며, 이미 읽은 알림에 다시 호출해도 200을 응답하고 처음 읽은 시각을 유지합니다. "
+            + "존재하지 않는 알림, 삭제된 알림, 다른 호스트의 알림은 404로 응답합니다. "
+            + "알림함 목록을 조회하는 것만으로는 읽음 처리되지 않습니다.")
+    @PatchMapping("/{notificationId}/read")
+    public ResponseEntity<ApiResponse<Void>> read(
+        @LoginHost Host host,
+        @Parameter(description = "알림 ID", example = "1")
+        @PathVariable Long notificationId
+    ) {
+        notificationService.read(host, notificationId);
         return ResponseEntity.ok(ApiResponse.success());
     }
 }

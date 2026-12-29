@@ -1,6 +1,7 @@
 package com.forgather.domain.notification.service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -109,15 +110,12 @@ public class NotificationService {
             notificationRepository.countByHostAndReadAtIsNullAndDeletedAtIsNull(host));
     }
 
-    /**
-     * 호출 시점에 읽지 않은 호스트의 알림을 모두 읽음 처리한다. 멱등이다.
-     * 벌크 UPDATE 한 문장만 실행하고 같은 트랜잭션에서 알림을 다시 읽지 않아 영속성 컨텍스트와 어긋나지 않는다.
-     *
-     * @return 갱신된 행 수
-     */
     @Transactional
-    public int readAll(Host host) {
-        return notificationRepository.readAllByHost(host, LocalDateTime.now());
+    public void read(Host host, Long notificationId) {
+        Notification notification = notificationRepository.getByIdAndHostAndDeletedAtIsNullOrThrow(
+            notificationId, host
+        );
+        notification.read(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
     }
 
     /**
