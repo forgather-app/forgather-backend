@@ -88,6 +88,9 @@ auth:
     nickname: 테스트
     email: test@forgather.app
 
+discord:
+  webhook-url: ""
+
 kakao:
   rest-api-key: test-kakao-rest-api-key
   native-app-key: test-kakao-native-app-key
