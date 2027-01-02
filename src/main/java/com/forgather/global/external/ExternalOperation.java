@@ -22,7 +22,12 @@ public enum ExternalOperation {
 
     KAKAO_JWKS(ExternalService.KAKAO, "jwks", true),
 
-    GOOGLE_JWKS(ExternalService.GOOGLE, "jwks", true);
+    GOOGLE_JWKS(ExternalService.GOOGLE, "jwks", true),
+
+    /**
+     * 웹훅은 호출할 때마다 새 메시지를 만든다.
+     */
+    DISCORD_OPS_NOTIFY(ExternalService.DISCORD, "ops-notify", false);
 
     private final ExternalService service;
     private final String operationName;
@@ -39,6 +44,7 @@ public enum ExternalOperation {
             case APPLE -> APPLE_JWKS;
             case KAKAO -> KAKAO_JWKS;
             case GOOGLE -> GOOGLE_JWKS;
+            case DISCORD -> throw new IllegalArgumentException("JWKS를 제공하지 않는 서비스입니다. service: " + service);
         };
     }
 
