@@ -15,7 +15,6 @@ import com.forgather.global.external.ExternalOperation;
 import com.forgather.global.external.discord.config.DiscordProperties;
 import com.forgather.global.external.discord.dto.DiscordWebhookRequest;
 import com.forgather.global.external.exception.ExternalApiException;
-import com.forgather.global.ops.OpsLevel;
 import com.forgather.global.ops.OpsMessage;
 import com.forgather.global.ops.OpsNotifier;
 
@@ -28,9 +27,6 @@ public class DiscordOpsNotifier implements OpsNotifier {
     private static final int MAX_TITLE_LENGTH = 256;
     private static final int MAX_DESCRIPTION_LENGTH = 4096;
     private static final String ELLIPSIS = "…";
-    private static final int INFO_COLOR = 0x3498DB;
-    private static final int WARN_COLOR = 0xFEE75C;
-    private static final int ERROR_COLOR = 0xED4245;
 
     private final RestClient restClient;
     private final DiscordProperties properties;
@@ -85,7 +81,7 @@ public class DiscordOpsNotifier implements OpsNotifier {
         return new DiscordWebhookRequest(List.of(new DiscordWebhookRequest.Embed(
             truncate(title, MAX_TITLE_LENGTH),
             truncate(message.body(), MAX_DESCRIPTION_LENGTH),
-            toColor(message.level()))));
+            message.level().getColor())));
     }
 
     private String truncate(String text, int maxLength) {
@@ -97,13 +93,5 @@ public class DiscordOpsNotifier implements OpsNotifier {
             end--;
         }
         return text.substring(0, end) + ELLIPSIS;
-    }
-
-    private int toColor(OpsLevel level) {
-        return switch (level) {
-            case INFO -> INFO_COLOR;
-            case WARN -> WARN_COLOR;
-            case ERROR -> ERROR_COLOR;
-        };
     }
 }
