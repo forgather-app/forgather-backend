@@ -124,11 +124,21 @@ jobs:
           CODEDEPLOY_DEPLOYMENT_GROUP: ${{ vars.CODEDEPLOY_DEPLOYMENT_GROUP }}
           DEPLOY_ARTIFACT_BUCKET: ${{ vars.DEPLOY_ARTIFACT_BUCKET }}
         run: |
+          # 배포 알림 Lambda(deploy/lambda/deploy-notifier)가 읽는 형식: 첫 줄은 커밋 SHA, 둘째 줄은 브랜치, 셋째 줄은 커밋 제목
+          commit_title="$(git log -1 --format=%s)"
+          if [[ "$commit_title" == "Merge pull request #"* ]]; then
+            # GitHub 머지 커밋은 본문 첫 줄이 PR 제목이다.
+            pr_number="$(cut -d ' ' -f 4 <<< "$commit_title")"
+            pr_title="$(git log -1 --format=%b | sed -n '1p')"
+            commit_title="${pr_title:-$commit_title} (${pr_number})"
+          fi
+          description="$(printf 'forgather dev %s\n%s\n%s' "$GITHUB_SHA" "$GITHUB_REF_NAME" "${commit_title:0:200}")"
+
           deployment_id="$(
             aws deploy create-deployment \
               --application-name "$CODEDEPLOY_APPLICATION" \
               --deployment-group-name "$CODEDEPLOY_DEPLOYMENT_GROUP" \
-              --description "forgather dev ${GITHUB_SHA}" \
+              --description "$description" \
               --s3-location bucket="$DEPLOY_ARTIFACT_BUCKET",key="$ARTIFACT_KEY",bundleType=zip \
               --query 'deploymentId' \
               --output text
